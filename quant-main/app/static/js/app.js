@@ -118,8 +118,10 @@ function userLoggedIn(user) {
     currentUser = user;
     document.getElementById('auth-section').style.display = 'none';
     document.getElementById('app-layout').style.display = 'flex';
-    document.getElementById('profile-username').innerText = currentUser.username;
-    document.getElementById('profile-email').innerText = currentUser.email;
+    const profileUserEl = document.getElementById('profile-username');
+    if (profileUserEl) profileUserEl.innerText = currentUser.username;
+    const profileEmailEl = document.getElementById('profile-email');
+    if (profileEmailEl) profileEmailEl.innerText = currentUser.email;
 
     syncWhatsAppProfileToUI();
     
@@ -206,13 +208,18 @@ function setupAuthForms() {
         .catch(() => authError.innerText = 'Server error during registration.');
     };
     
-    document.getElementById('logout-btn').onclick = () => {
-        fetch('/auth/logout', { method: 'POST' }).then(() => {
-            currentUser = null;
-            if (socket) socket.disconnect();
-            showAuthScreen();
-        });
-    };
+    const logoutBtn = document.getElementById('logout-btn');
+    if (logoutBtn) {
+        logoutBtn.onclick = logoutUser;
+    }
+}
+
+function logoutUser() {
+    fetch('/auth/logout', { method: 'POST' }).then(() => {
+        currentUser = null;
+        if (socket) socket.disconnect();
+        showAuthScreen();
+    });
 }
 
 // WebSocket Connection & Real-Time Security Monitor Listener
@@ -2795,8 +2802,7 @@ function setupWhatsAppProfileDrawer() {
     if (drawerLogout) {
         drawerLogout.onclick = () => {
             closeWhatsAppProfileDrawer();
-            const mainLogout = document.getElementById('logout-btn');
-            if (mainLogout) mainLogout.click();
+            logoutUser();
         };
     }
 

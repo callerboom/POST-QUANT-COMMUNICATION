@@ -2,8 +2,9 @@ import time
 import os
 import base64
 import hashlib
+from datetime import datetime, timedelta
 from flask import Blueprint, jsonify, session, request
-from app.models import db, User, BenchmarkResult, AuditLog, GroupChat, GroupMember, Message, UserSessionKey, UserChatPreference
+from app.models import db, User, BenchmarkResult, AuditLog, GroupChat, GroupMember, Message, UserSessionKey, UserChatPreference, UserReport
 from app.crypto.classical import (
     generate_rsa_keys, rsa_encrypt_session_key, rsa_decrypt_session_key,
     rsa_sign, rsa_verify
@@ -1414,6 +1415,17 @@ def get_chat_history():
     peer_id = request.args.get('peer_id', type=int)
     group_id = request.args.get('group_id', type=int)
     
+    # Auto-purge expired disappearing messages
+    try:
+        now = datetime.utcnow()
+        expired_msgs = Message.query.filter(Message.expires_at.isnot(None), Message.expires_at < now).all()
+        if expired_msgs:
+            for em in expired_msgs:
+                db.session.delete(em)
+            db.session.commit()
+    except Exception:
+        db.session.rollback()
+
     if peer_id:
         messages = Message.query.filter(
             db.or_(
@@ -1448,6 +1460,7 @@ def get_chat_history():
                 'mode': m.mode,
                 'sequence_number': m.sequence_number,
                 'timestamp': m.timestamp.isoformat(),
+                'expires_at': m.expires_at.isoformat() if m.expires_at else None,
                 'decrypted_content': content
             })
         return jsonify(result), 200
@@ -1479,6 +1492,7 @@ def get_chat_history():
                 'mode': m.mode,
                 'sequence_number': m.sequence_number,
                 'timestamp': m.timestamp.isoformat(),
+                'expires_at': m.expires_at.isoformat() if m.expires_at else None,
                 'decrypted_content': content
             })
         return jsonify(result), 200
@@ -1843,5 +1857,141 @@ def get_chat_info():
         }), 200
         
     return jsonify({'error': 'peer_id or group_id required.'}), 400
+
+@api_bp.route('/chat/report', methods=['POST'])
+def report_user():
+    """Submits a security or misuse report against a user and applies protective actions."""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Unauthorized.'}), 401
+    current_user_id = session['user_id']
+    data = request.get_json() or {}
+    
+    reported_user_id = data.get('reported_user_id')
+    reason = data.get('reason', 'Misuse / Abuse').strip()
+    details = data.get('details', '').strip()
+    message_id = data.get('message_id')
+    block_user = data.get('block_user', False)
+    
+    if not reported_user_id:
+        return jsonify({'error': 'reported_user_id is required.'}), 400
+        
+    reported_user = db.session.get(User, reported_user_id)
+    if not reported_user:
+        return jsonify({'error': 'Reported user not found.'}), 404
+        
+    report = UserReport(
+        reporter_id=current_user_id,
+        reported_user_id=reported_user_id,
+        message_id=message_id,
+        reason=reason,
+        details=details,
+        status='PENDING'
+    )
+    db.session.add(report)
+    
+    # Log high-risk audit
+    reporter_name = session.get('username', 'User')
+    audit = AuditLog(
+        user_id=current_user_id,
+        action="USER_REPORTED_MISUSE",
+        algorithm="N/A",
+        mode="SYSTEM",
+        result="SUCCESS",
+        risk_level="HIGH",
+        details=f"User '{reported_user.username}' was reported for '{reason}' by '{reporter_name}'. Details: {details[:150]}",
+        ip_address=request.remote_addr
+    )
+    db.session.add(audit)
+    
+    # Apply protective block if requested
+    is_blocked = False
+    if block_user:
+        pref = _get_or_create_pref(current_user_id, peer_id=reported_user_id)
+        if pref:
+            pref.is_blocked = True
+            pref.updated_at = db.func.now()
+            is_blocked = True
+            
+    db.session.commit()
+    
+    # Notify security monitor
+    try:
+        from app import socketio
+        socketio.emit('security_monitor_update', {
+            'type': 'USER_REPORT_LOGGED',
+            'reporter': reporter_name,
+            'reported_user': reported_user.username,
+            'reason': reason,
+            'risk': 'HIGH',
+            'blocked': is_blocked
+        }, room='sec_monitor')
+    except Exception:
+        pass
+    
+    return jsonify({
+        'success': True,
+        'report_id': report.id,
+        'blocked': is_blocked,
+        'message': f"Report successfully submitted for '{reported_user.username}'. Protective security active."
+    }), 201
+
+@api_bp.route('/chat/preferences/disappearing', methods=['GET', 'POST'])
+def manage_disappearing_timer():
+    """Gets or sets the disappearing messages expiration duration in days."""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Unauthorized.'}), 401
+    current_user_id = session['user_id']
+    
+    if request.method == 'GET':
+        peer_id = request.args.get('peer_id', type=int)
+        group_id = request.args.get('group_id', type=int)
+        pref = _get_or_create_pref(current_user_id, peer_id=peer_id, group_id=group_id)
+        if not pref:
+            return jsonify({'error': 'peer_id or group_id required.'}), 400
+        return jsonify({'disappearing_days': pref.disappearing_days or 0}), 200
+        
+    data = request.get_json() or {}
+    peer_id = data.get('peer_id')
+    group_id = data.get('group_id')
+    try:
+        days = int(data.get('days', 0))
+    except (ValueError, TypeError):
+        days = 0
+    if days < 0:
+        days = 0
+        
+    pref = _get_or_create_pref(current_user_id, peer_id=peer_id, group_id=group_id)
+    if not pref:
+        return jsonify({'error': 'peer_id or group_id required.'}), 400
+        
+    pref.disappearing_days = days
+    pref.updated_at = db.func.now()
+    
+    # Sync with peer chat preference so both have matching expiration setting
+    if peer_id:
+        peer_pref = _get_or_create_pref(peer_id, peer_id=current_user_id)
+        if peer_pref:
+            peer_pref.disappearing_days = days
+            peer_pref.updated_at = db.func.now()
+            
+    db.session.commit()
+    
+    # Broadcast to peer socket room
+    try:
+        from app import socketio
+        socketio.emit('disappearing_timer_updated', {
+            'peer_id': current_user_id,
+            'days': days,
+            'updated_by': session.get('username')
+        }, to=f"user_{peer_id}")
+    except Exception:
+        pass
+        
+    msg_str = f"Disappearing messages set to {days} days." if days > 0 else "Disappearing messages turned off."
+    return jsonify({
+        'disappearing_days': days,
+        'message': msg_str
+    }), 200
+
 
 

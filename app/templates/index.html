@@ -11,8 +11,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-    <!-- Modern Lucide Vector Icons -->
-    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <!-- Modern Lucide Vector Icons (Local Offline High-Speed Bundle with CDN Fallback) -->
+    <script src="{{ url_for('static', filename='js/lucide.min.js') }}"></script>
+    <script>
+        if (!window.lucide) {
+            document.write('<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"><\/script>');
+        }
+    </script>
     <!-- Three.js Hardware Accelerated WebGL Engine -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
@@ -140,8 +145,16 @@
 
         <!-- Mobile Topbar -->
         <div class="mobile-topbar">
-            <button class="hamburger-btn" id="hamburger-btn"><i data-lucide="menu"></i></button>
-            <span class="mobile-topbar-logo"><i data-lucide="shield-check"></i> PQC PLATFORM</span>
+            <button class="hamburger-btn" id="hamburger-btn" aria-label="Toggle Navigation Menu" title="Menu">
+                <span class="hamburger-lines">
+                    <span class="line line-1"></span>
+                    <span class="line line-2"></span>
+                    <span class="line line-3"></span>
+                </span>
+            </button>
+            <span class="mobile-topbar-logo">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;vertical-align:text-bottom;display:inline-block;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="m9 12 2 2 4-4"></path></svg>PQC PLATFORM
+            </span>
             <div class="cyber-theme-switch-wrap mobile-theme-wrap" id="mobile-theme-toggle" title="Toggle Light / Dark Mode">
                 <div class="cyber-theme-pill">
                     <span class="theme-icon-slot day-slot"><i data-lucide="sun"></i></span>
@@ -154,7 +167,49 @@
         <!-- Sidebar Navigation -->
         <aside class="sidebar">
             <div class="sidebar-header">
-                <h2 class="sidebar-logo"><i data-lucide="shield-check"></i> PQC SECURE</h2>
+                <div class="sidebar-brand-wrapper">
+                    <div class="pqc-live-icon-container" id="pqc-live-icon-trigger" title="Post-Quantum Secure Shield (Hover for details)">
+                        <!-- Live Quantum Holographic Icon -->
+                        <div class="pqc-live-quantum-icon">
+                            <span class="pqc-orbit-halo"></span>
+                            <span class="pqc-orbit-ellipse ellipse-1"></span>
+                            <span class="pqc-orbit-ellipse ellipse-2"></span>
+                            <div class="pqc-lock-core-wrap">
+                                <svg class="pqc-live-lock-svg" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path class="pqc-live-shackle" d="M8 12V8C8 4.68629 10.6863 2 14 2C17.3137 2 20 4.68629 20 8V12" stroke="url(#pqc-svg-grad-1)" stroke-width="2.6" stroke-linecap="round"/>
+                                    <rect class="pqc-live-body" x="4.5" y="11" width="19" height="14.5" rx="3.5" fill="url(#pqc-svg-grad-body)" stroke="url(#pqc-svg-grad-border)" stroke-width="1.8"/>
+                                    <path d="M7.5 15H10.5M17.5 15H20.5" stroke="#00F0FF" stroke-width="1" stroke-linecap="round" opacity="0.85"/>
+                                    <path d="M8.5 20.5H11M17 20.5H19.5" stroke="#00E676" stroke-width="1" stroke-linecap="round" opacity="0.85"/>
+                                    <circle cx="14" cy="17" r="2" fill="#00E676" class="pqc-key-glow-core"/>
+                                    <path d="M13.1 17.8L12.5 21.8H15.5L14.9 17.8Z" fill="#00E676"/>
+                                    <defs>
+                                        <linearGradient id="pqc-svg-grad-1" x1="8" y1="2" x2="20" y2="12" gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#00F0FF"/>
+                                            <stop offset="100%" stop-color="#00E676"/>
+                                        </linearGradient>
+                                        <linearGradient id="pqc-svg-grad-border" x1="4.5" y1="11" x2="23.5" y2="25.5" gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#00F0FF"/>
+                                            <stop offset="100%" stop-color="#00E676"/>
+                                        </linearGradient>
+                                        <linearGradient id="pqc-svg-grad-body" x1="4.5" y1="11" x2="23.5" y2="25.5" gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#0B1726"/>
+                                            <stop offset="100%" stop-color="#040C15"/>
+                                        </linearGradient>
+                                    </defs>
+                                </svg>
+                                <span class="pqc-quantum-sparkle s1"></span>
+                                <span class="pqc-quantum-sparkle s2"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <h2 class="sidebar-logo">PQC SECURE</h2>
+                </div>
+                <button class="sidebar-close-btn" id="sidebar-close-btn" title="Close Menu" aria-label="Close menu">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
                 <span class="sidebar-version">v2.5 PQC STACK</span>
             </div>
             
@@ -163,19 +218,34 @@
                 <li class="nav-item" data-target="chat-section"><i data-lucide="message-square-lock"></i> Secure Chat</li>
                 <li class="nav-item" data-target="mail-section"><i data-lucide="mail"></i> Secure Mail</li>
                 <li class="nav-item" data-target="files-section"><i data-lucide="folder-lock"></i> Encrypted Files</li>
-                <li class="nav-item" data-target="crypto-lab-section"><i data-lucide="flask-conical"></i> Crypto Lab</li>
-                <li class="nav-item" data-target="benchmark-section"><i data-lucide="bar-chart-3"></i> Benchmarks</li>
-                <li class="nav-item" data-target="audit-section"><i data-lucide="scroll-text"></i> Audit Logs</li>
+                
+                <!-- Collapsible Security & Diagnostics Group -->
+                <div class="nav-group" id="nav-group-security">
+                    <li class="nav-item nav-group-header" id="nav-header-security" role="button" tabindex="0" title="Security & Diagnostics">
+                        <div class="nav-header-left">
+                            <i data-lucide="shield-alert"></i>
+                            <span class="nav-label">Security & Diagnostics</span>
+                        </div>
+                        <i data-lucide="chevron-down" class="submenu-chevron"></i>
+                    </li>
+                    <div class="nav-submenu" id="nav-submenu-security">
+                        <li class="nav-item nav-subitem" data-target="crypto-lab-section">
+                            <i data-lucide="flask-conical"></i>
+                            <span>Crypto Lab</span>
+                        </li>
+                        <li class="nav-item nav-subitem" data-target="benchmark-section">
+                            <i data-lucide="bar-chart-3"></i>
+                            <span>Benchmarks</span>
+                        </li>
+                        <li class="nav-item nav-subitem" data-target="audit-section">
+                            <i data-lucide="scroll-text"></i>
+                            <span>Audit Logs</span>
+                        </li>
+                    </div>
+                </div>
+
                 <li class="nav-item" data-target="keys-section"><i data-lucide="key-round"></i> Key Management</li>
             </nav>
-            
-            <div class="user-profile" id="sidebar-user-profile" title="Click to open WhatsApp-style Profile" style="cursor: pointer;">
-                <div class="profile-info">
-                    <span class="profile-name" id="profile-username">User</span>
-                    <span class="profile-email" id="profile-email">user@pqc.local</span>
-                </div>
-                <button class="logout-btn" id="logout-btn"><i data-lucide="log-out" style="width:14px;height:14px;margin-right:6px;"></i> Log Out</button>
-            </div>
         </aside>
 
         <!-- Main Content View -->
@@ -337,7 +407,10 @@
                             <div class="chat-header">
                                 <div class="chat-header-info">
                                     <button class="mobile-back-btn" id="mobile-back-to-users" title="Back to Contacts">
-                                        <i data-lucide="arrow-left" style="width:18px;height:18px;"></i>
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <line x1="19" y1="12" x2="5" y2="12"></line>
+                                            <polyline points="12 19 5 12 12 5"></polyline>
+                                        </svg>
                                     </button>
                                     <div class="chat-peer-avatar-wrap">
                                         <div class="chat-peer-avatar" id="chat-peer-avatar">?</div>
@@ -353,35 +426,46 @@
                                         </div>
                                         <div class="chat-peer-subtitle-row">
                                             <span class="session-badge" id="session-security-badge">UNSECURED</span>
+                                            <span class="session-badge disappearing-badge" id="chat-disappearing-badge" title="Click to configure Disappearing Messages" style="cursor:pointer; display:none;"><i data-lucide="clock" style="width:11px;height:11px;margin-right:3px;vertical-align:middle;"></i> <span id="chat-disappearing-label">Off</span></span>
                                             <span class="chat-peer-sub" id="chat-peer-sub" style="display:none; font-size:0.75rem; color:var(--text-muted);"></span>
                                         </div>
                                     </div>
                                 </div>
                                 <div class="chat-header-actions">
-                                    <!-- Handshake Controls in Header (Restored to original place) -->
+                                    <!-- Handshake Controls in Header with Advanced Cyber Animated Buttons -->
                                     <div class="handshake-control" id="handshake-control-panel">
-                                        <select class="crypto-select" id="crypto-mode-select">
+                                        <select class="crypto-select modern-select" id="crypto-mode-select">
                                             <option value="Hybrid" selected>Hybrid (X25519 + ML-KEM)</option>
                                             <option value="PQC">Post-Quantum (ML-KEM)</option>
                                             <option value="Modern Classical">Modern Classical (X25519)</option>
                                             <option value="Classical">Classical Baseline (RSA-2048)</option>
                                         </select>
-                                        <select class="crypto-select" id="nist-level-select" title="NIST FIPS 203 Security Level">
+                                        <select class="crypto-select modern-select" id="nist-level-select" title="NIST FIPS 203 Security Level">
                                             <option value="3" selected>L3: Balanced (768)</option>
                                             <option value="1">L1: IoT / Fast (512)</option>
                                             <option value="5">L5: Military (1024)</option>
                                         </select>
-                                        <button class="action-btn pqc" id="handshake-btn">Execute Handshake</button>
+                                        <button class="action-btn pqc cyber-animated-btn" id="handshake-btn">
+                                            <i data-lucide="zap" class="btn-icon-animated" style="width:15px;height:15px;margin-right:5px;"></i>
+                                            <span id="handshake-btn-text">Execute Handshake</span>
+                                        </button>
                                     </div>
 
-                                    <button class="chat-header-icon-btn" id="search-msg-btn" title="Search in conversation">
-                                        <i data-lucide="search" style="width:16px;height:16px;"></i>
+                                    <button class="chat-header-icon-btn cyber-icon-btn" id="search-msg-btn" title="Search in conversation">
+                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                            <circle cx="11" cy="11" r="8"></circle>
+                                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                        </svg>
                                     </button>
                                     
                                     <!-- WhatsApp-Style 3-Dots Dropdown Trigger -->
                                     <div class="chat-menu-dropdown-wrapper">
-                                        <button class="chat-header-icon-btn chat-more-btn" id="chat-more-menu-btn" title="More options">
-                                            <i data-lucide="more-vertical" style="width:18px;height:18px;"></i>
+                                        <button class="chat-header-icon-btn chat-more-btn cyber-icon-btn" id="chat-more-menu-btn" title="More options">
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                                <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
+                                                <circle cx="12" cy="5" r="1.5" fill="currentColor"></circle>
+                                                <circle cx="12" cy="19" r="1.5" fill="currentColor"></circle>
+                                            </svg>
                                         </button>
                                         <div class="chat-more-dropdown-menu" id="chat-more-dropdown-menu" style="display: none;">
                                             <button class="chat-dropdown-item" id="menu-item-info">
@@ -396,8 +480,14 @@
                                             <button class="chat-dropdown-item" id="menu-item-lock">
                                                 <i data-lucide="lock"></i> <span id="menu-lock-label">Lock Chat (PIN)</span>
                                             </button>
+                                            <button class="chat-dropdown-item" id="menu-item-disappearing">
+                                                <i data-lucide="clock" class="timer-icon-spin"></i> <span>Disappearing Messages</span>
+                                            </button>
                                             <button class="chat-dropdown-item" id="menu-item-block" style="display:none;">
                                                 <i data-lucide="ban"></i> <span id="menu-block-label">Block Contact</span>
+                                            </button>
+                                            <button class="chat-dropdown-item report-item" id="menu-item-report">
+                                                <i data-lucide="flag" class="report-icon-pulse"></i> <span>Report User / Misuse</span>
                                             </button>
                                             <div class="chat-dropdown-divider"></div>
                                             <button class="chat-dropdown-item danger" id="menu-item-delete">
@@ -425,7 +515,24 @@
                                 </div>
                             </div>
                             
-                            <div class="messages-scroller" id="chat-messages"></div>
+                            <div class="chat-viewport-container" style="position:relative; flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden; z-index:1;">
+                                <div class="messages-scroller secure-chat-protected" id="chat-messages"></div>
+                                
+                                <!-- Quantum Screenshot Protection Visual Obfuscation Shield -->
+                                <div id="screenshot-shield-overlay" class="screenshot-shield-overlay" style="display:none !important;">
+                                    <div class="shield-warning-box">
+                                        <button type="button" class="shield-close-btn" id="shield-close-btn" title="Dismiss Shield" style="position:absolute; top:12px; right:12px; background:rgba(255,255,255,0.08); border:none; color:#cbd5e1; width:28px; height:28px; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; transition: background 0.2s;">
+                                            <i data-lucide="x" style="width:15px;height:15px;"></i>
+                                        </button>
+                                        <div class="shield-warning-icon">
+                                            <i data-lucide="shield-alert" class="shield-radar-pulse"></i>
+                                        </div>
+                                        <h3>QUANTUM PRIVACY SHIELD</h3>
+                                        <p>Screen capture is disabled to prevent post-quantum data exfiltration.</p>
+                                        <span class="shield-badge"><i data-lucide="lock" style="width:12px;height:12px;margin-right:4px;"></i> Confidential Session Protected</span>
+                                    </div>
+                                </div>
+                            </div>
                             
                             <div class="chat-input-area">
                                 <div class="attack-toggle-bar">
@@ -566,14 +673,30 @@
                 <div class="card-panel">
                     <h2>Upload File for Encryption</h2>
                     <p class="section-desc">Supported formats: PDF, DOCX, XLSX, PPTX, TXT, images, ZIP (Max 25MB)</p>
-                    <form id="file-upload-form" class="file-upload-box" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
-                        <input type="file" id="file-input" required style="flex:1; min-width:220px;">
-                        <select id="file-hash-algo" class="crypto-select" title="Integrity Hash Mode" style="padding:10px 14px; font-size:0.85rem;">
-                            <option value="sha3_512" selected>SHA3-512 (512-bit Quantum-Proof)</option>
-                            <option value="shake_256">SHAKE-256 (512-bit XOF)</option>
-                            <option value="sha3_256">SHA3-256 (Standard)</option>
-                        </select>
-                        <button class="action-btn pqc" type="submit"><i data-lucide="upload-cloud" style="width:16px;height:16px;margin-right:6px;"></i> Upload & Encrypt File</button>
+                    <form id="file-upload-form" class="file-upload-box modern-cyber-upload-box">
+                        <div class="custom-file-picker-group">
+                            <label for="file-input" class="custom-file-btn" id="custom-file-trigger">
+                                <i data-lucide="file-up" class="file-icon-bounce"></i>
+                                <span id="custom-file-label">Browse File to Encrypt</span>
+                            </label>
+                            <input type="file" id="file-input" required class="hidden-file-input">
+                            <div id="file-name-preview" class="file-name-preview-badge" style="display:none;">
+                                <i data-lucide="file-check" style="width:14px;height:14px;color:var(--color-primary);"></i>
+                                <span id="file-name-text">filename.ext</span>
+                                <span id="file-size-text" class="file-size-badge"></span>
+                            </div>
+                        </div>
+                        <div class="file-upload-controls-row">
+                            <select id="file-hash-algo" class="crypto-select modern-select" title="Integrity Hash Mode">
+                                <option value="sha3_512" selected>SHA3-512 (512-bit Quantum-Proof)</option>
+                                <option value="shake_256">SHAKE-256 (512-bit XOF)</option>
+                                <option value="sha3_256">SHA3-256 (Standard)</option>
+                            </select>
+                            <button class="action-btn pqc cyber-animated-btn" type="submit" id="file-upload-btn">
+                                <i data-lucide="upload-cloud" class="btn-icon-animated" style="width:16px;height:16px;margin-right:6px;"></i>
+                                <span>Upload & Encrypt File</span>
+                            </button>
+                        </div>
                     </form>
                 </div>
                 
@@ -696,6 +819,187 @@
                                 <button type="submit" class="action-btn pqc" id="submit-chat-lock-btn"><i data-lucide="unlock" style="width:14px;height:14px;margin-right:4px;"></i> Unlock Chat</button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Disappearing Messages Configuration Modal -->
+            <div id="disappearing-messages-modal" class="modal-overlay" style="display:none; z-index: 10002;">
+                <div class="modal-card" style="max-width: 460px;">
+                    <div class="modal-header">
+                        <h3 style="display:flex; align-items:center; gap:8px;">
+                            <i data-lucide="clock" class="timer-icon-spin" style="width:20px;height:20px;color:var(--accent-cyan);"></i>
+                            Disappearing Messages
+                        </h3>
+                        <button class="modal-close-btn" id="close-disappearing-modal-btn"><i data-lucide="x"></i></button>
+                    </div>
+                    <div class="modal-body" style="padding: 22px;">
+                        <div class="disappearing-banner-card">
+                            <div class="disappearing-banner-icon"><i data-lucide="hourglass" style="width:26px;height:26px;"></i></div>
+                            <div class="disappearing-banner-text">
+                                <strong>Ephemeral Quantum Messages</strong>
+                                <span>When turned on, new messages in this chat automatically disappear from all devices after the set time limit.</span>
+                            </div>
+                        </div>
+                        
+                        <label class="modal-field-label" style="margin-top:16px; margin-bottom:10px; display:block; font-weight:600; font-size:0.85rem; color:var(--text-muted);">
+                            Choose Expiration Period:
+                        </label>
+                        <div class="disappearing-options-grid">
+                            <label class="disappearing-opt-card">
+                                <input type="radio" name="disappearing-days-choice" value="0" checked>
+                                <span class="opt-indicator"></span>
+                                <div class="opt-info">
+                                    <strong>Off</strong>
+                                    <span>Messages remain permanently</span>
+                                </div>
+                            </label>
+                            <label class="disappearing-opt-card">
+                                <input type="radio" name="disappearing-days-choice" value="1">
+                                <span class="opt-indicator"></span>
+                                <div class="opt-info">
+                                    <strong>24 Hours</strong>
+                                    <span>1 Day expiration</span>
+                                </div>
+                            </label>
+                            <label class="disappearing-opt-card">
+                                <input type="radio" name="disappearing-days-choice" value="7">
+                                <span class="opt-indicator"></span>
+                                <div class="opt-info">
+                                    <strong>7 Days</strong>
+                                    <span>1 Week expiration</span>
+                                </div>
+                            </label>
+                            <label class="disappearing-opt-card">
+                                <input type="radio" name="disappearing-days-choice" value="30">
+                                <span class="opt-indicator"></span>
+                                <div class="opt-info">
+                                    <strong>30 Days</strong>
+                                    <span>1 Month expiration</span>
+                                </div>
+                            </label>
+                            <label class="disappearing-opt-card">
+                                <input type="radio" name="disappearing-days-choice" value="custom">
+                                <span class="opt-indicator"></span>
+                                <div class="opt-info">
+                                    <strong>Custom Days</strong>
+                                    <span>Manually enter number of days</span>
+                                </div>
+                            </label>
+                        </div>
+                        
+                        <div id="custom-days-input-wrap" style="display:none; margin-top:14px;">
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <input type="number" id="custom-disappearing-days" min="1" max="365" placeholder="e.g. 3, 14, 60" class="form-input" style="flex:1;">
+                                <span style="font-size:0.85rem; font-weight:600; color:var(--text-muted);">Days</span>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:22px;">
+                            <button type="button" class="action-btn sm" id="cancel-disappearing-btn">Cancel</button>
+                            <button type="button" class="action-btn pqc cyber-animated-btn" id="save-disappearing-btn">
+                                <i data-lucide="check-circle" class="btn-icon-animated" style="width:15px;height:15px;margin-right:5px;"></i>
+                                <span>Save Expiration Setting</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- User Misuse Reporting Modal -->
+            <div id="report-user-modal" class="modal-overlay" style="display:none; z-index: 10003;">
+                <div class="modal-card" style="max-width: 490px;">
+                    <div class="modal-header report-modal-header">
+                        <h3 style="display:flex; align-items:center; gap:8px; color:#ef4444;">
+                            <i data-lucide="shield-alert" class="report-shield-bounce" style="width:20px;height:20px;"></i>
+                            Report Misuse / Abuse
+                        </h3>
+                        <button class="modal-close-btn" id="close-report-modal-btn"><i data-lucide="x"></i></button>
+                    </div>
+                    <div class="modal-body" style="padding: 22px;">
+                        <div class="report-user-target-card">
+                            <div class="report-user-avatar" id="report-target-avatar">?</div>
+                            <div class="report-user-meta">
+                                <span style="font-size:0.75rem; text-transform:uppercase; letter-spacing:1px; color:var(--text-muted);">Reporting User</span>
+                                <strong id="report-target-username">Username</strong>
+                            </div>
+                        </div>
+
+                        <label class="modal-field-label" style="margin-top:16px; margin-bottom:8px; display:block; font-weight:600; font-size:0.85rem; color:var(--text-muted);">
+                            Select Category of Misuse:
+                        </label>
+                        <div class="report-reason-grid">
+                            <label class="report-reason-card">
+                                <input type="radio" name="report-reason-choice" value="Harassment / Abusive Behavior" checked>
+                                <span class="reason-indicator"></span>
+                                <div class="reason-text">
+                                    <strong>Harassment / Abusive Behavior</strong>
+                                    <span>Threatening, offensive or abusive messages</span>
+                                </div>
+                            </label>
+                            <label class="report-reason-card">
+                                <input type="radio" name="report-reason-choice" value="Spam / Scams / Unsolicited Messages">
+                                <span class="reason-indicator"></span>
+                                <div class="reason-text">
+                                    <strong>Spam & Phishing</strong>
+                                    <span>Suspicious links, fraudulent solicitations</span>
+                                </div>
+                            </label>
+                            <label class="report-reason-card">
+                                <input type="radio" name="report-reason-choice" value="Unauthorized Screenshot / Exfiltration Attempt">
+                                <span class="reason-indicator"></span>
+                                <div class="reason-text">
+                                    <strong>Screenshot & Data Theft</strong>
+                                    <span>Attempting to copy or exfiltrate private messages</span>
+                                </div>
+                            </label>
+                            <label class="report-reason-card">
+                                <input type="radio" name="report-reason-choice" value="Malicious Tamper / Cryptanalytic Exploit">
+                                <span class="reason-indicator"></span>
+                                <div class="reason-text">
+                                    <strong>Cipher Tampering / Exploit</strong>
+                                    <span>Attempted ciphertext manipulation or replay</span>
+                                </div>
+                            </label>
+                            <label class="report-reason-card">
+                                <input type="radio" name="report-reason-choice" value="Inappropriate / Harmful Content">
+                                <span class="reason-indicator"></span>
+                                <div class="reason-text">
+                                    <strong>Inappropriate Content</strong>
+                                    <span>Violations of communication standards</span>
+                                </div>
+                            </label>
+                            <label class="report-reason-card">
+                                <input type="radio" name="report-reason-choice" value="Other Misuse">
+                                <span class="reason-indicator"></span>
+                                <div class="reason-text">
+                                    <strong>Other Misuse</strong>
+                                    <span>Any other security or policy violations</span>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div style="margin-top:14px;">
+                            <label for="report-details-input" style="font-size:0.85rem; font-weight:600; color:var(--text-muted); display:block; margin-bottom:6px;">
+                                Incident Details (Optional):
+                            </label>
+                            <textarea id="report-details-input" class="form-input" rows="3" placeholder="Describe the incident so security administrators can investigate..." style="resize:vertical; font-size:0.85rem;"></textarea>
+                        </div>
+
+                        <div class="report-block-toggle-wrap">
+                            <label class="report-block-checkbox-label">
+                                <input type="checkbox" id="report-also-block-check" checked>
+                                <span><strong>Immediately block this user</strong> to prevent them from contacting or misusing you again</span>
+                            </label>
+                        </div>
+
+                        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+                            <button type="button" class="action-btn sm" id="cancel-report-btn">Cancel</button>
+                            <button type="button" class="action-btn danger cyber-animated-danger-btn" id="submit-report-btn">
+                                <i data-lucide="flag" class="report-flag-anim" style="width:15px;height:15px;margin-right:5px;"></i>
+                                <span>Submit Report</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1088,21 +1392,57 @@
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
     <script>
         const hamburgerBtn = document.getElementById('hamburger-btn');
+        const sidebarCloseBtn = document.getElementById('sidebar-close-btn');
         const sidebar = document.querySelector('.sidebar');
         const overlay = document.getElementById('sidebar-overlay');
 
-        if (hamburgerBtn) hamburgerBtn.addEventListener('click', () => { sidebar.classList.add('open'); overlay.classList.add('open'); });
-        if (overlay) overlay.addEventListener('click', () => { sidebar.classList.remove('open'); overlay.classList.remove('open'); });
+        function openMobileSidebar(e) {
+            if (e) e.stopPropagation();
+            if (sidebar) sidebar.classList.add('open');
+            if (overlay) overlay.classList.add('open');
+        }
+
+        function closeMobileSidebar(e) {
+            if (e) e.stopPropagation();
+            if (sidebar) sidebar.classList.remove('open');
+            if (overlay) overlay.classList.remove('open');
+        }
+
+        if (hamburgerBtn) hamburgerBtn.addEventListener('click', openMobileSidebar);
+        if (sidebarCloseBtn) sidebarCloseBtn.addEventListener('click', closeMobileSidebar);
+        if (overlay) overlay.addEventListener('click', closeMobileSidebar);
         document.querySelectorAll('.nav-item').forEach(item => {
-            item.addEventListener('click', () => { if (window.innerWidth <= 768) { sidebar.classList.remove('open'); overlay.classList.remove('open'); } });
+            item.addEventListener('click', () => { 
+                if (item.classList.contains('nav-group-header')) return; // Do not close mobile drawer when toggling submenu
+                if (window.innerWidth <= 768) { 
+                    closeMobileSidebar();
+                } 
+            });
         });
         function switchTab(sectionId) {
-            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-            document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
-            const targetNav = document.querySelector(`.nav-item[data-target="${sectionId}"]`);
-            if (targetNav) targetNav.classList.add('active');
-            const targetSection = document.getElementById(sectionId);
-            if (targetSection) targetSection.classList.add('active');
+            if (typeof navigateTo === 'function') {
+                navigateTo(sectionId);
+            } else {
+                document.querySelectorAll('.nav-item').forEach(n => {
+                    if (!n.classList.contains('nav-group-header')) n.classList.remove('active');
+                });
+                document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+                const targetNav = document.querySelector(`.nav-item[data-target="${sectionId}"]`);
+                if (targetNav) targetNav.classList.add('active');
+                const targetSection = document.getElementById(sectionId);
+                if (targetSection) targetSection.classList.add('active');
+
+                const secGroup = document.getElementById('nav-group-security');
+                const securitySections = ['crypto-lab-section', 'benchmark-section', 'audit-section'];
+                if (secGroup) {
+                    if (securitySections.includes(sectionId)) {
+                        secGroup.classList.add('open');
+                        secGroup.classList.add('has-active');
+                    } else {
+                        secGroup.classList.remove('has-active');
+                    }
+                }
+            }
         }
 
         // ── Theme Toggle ──────────────────────────────────────────────────────
@@ -1141,5 +1481,8 @@
             if (window.lucide) lucide.createIcons();
         });
     </script>
+
+    <!-- Floating Quantum Bottom Toast Notification Container -->
+    <div id="quantum-toast-container" class="quantum-toast-container"></div>
 </body>
 </html>

@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QUANT - 60s Animated Workflow & Bit Transformation Engine</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      background: #060913;
+      color: #E2E8F0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+
+    /* Main Video Stage */
+    .video-card {
+      width: 100%;
+      max-width: 1080px;
+      background: #0B1120;
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px -15px rgba(0, 240, 255, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.05);
+      position: relative;
+    }
+
+    /* Top HUD */
+    .hud-header {
+      padding: 16px 24px;
+      background: rgba(15, 23, 42, 0.8);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .project-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #38BDF8;
+      letter-spacing: 0.5px;
+    }
+    .pulse-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #00F0FF;
+      box-shadow: 0 0 12px #00F0FF;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.6; }
+    }
+    .step-pill {
+      background: rgba(2, 132, 199, 0.2);
+      border: 1px solid #0284C7;
+      color: #7DD3FC;
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .timer-display {
+      font-family: 'Courier New', monospace;
+      font-size: 16px;
+      font-weight: bold;
+      color: #F8FAFC;
+    }
+
+    /* Animation Stage */
+    .stage {
+      padding: 30px 24px;
+      min-height: 480px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      background: radial-gradient(circle at center, rgba(14, 165, 233, 0.05) 0%, rgba(6, 9, 19, 0.95) 75%);
+    }
+
+    /* Visual Architecture Nodes */
+    .network-nodes {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr 1fr;
+      gap: 20px;
+      align-items: center;
+      position: relative;
+    }
+    .node-box {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+      transition: all 0.4s ease;
+      position: relative;
+      backdrop-filter: blur(8px);
+    }
+    .node-box.active {
+      border-color: #00F0FF;
+      box-shadow: 0 0 25px rgba(0, 240, 255, 0.3);
+      transform: translateY(-3px);
+    }
+    .node-icon {
+      font-size: 28px;
+      margin-bottom: 6px;
+    }
+    .node-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #F8FAFC;
+    }
+    .node-sub {
+      font-size: 11px;
+      color: #94A3B8;
+      margin-top: 2px;
+    }
+
+    /* Center Network Wire */
+    .wire-container {
+      position: relative;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px dashed rgba(255, 255, 255, 0.2);
+      border-radius: 14px;
+      padding: 16px 12px;
+      text-align: center;
+    }
+    .wire-status {
+      font-size: 12px;
+      font-weight: 700;
+      color: #38BDF8;
+      letter-spacing: 0.5px;
+    }
+    .packet-lane {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 3px;
+      margin: 12px 0;
+      position: relative;
+      overflow: hidden;
+    }
+    .packet-runner {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      width: 60px;
+      background: linear-gradient(90deg, transparent, #00F0FF, transparent);
+      animation: runPacket 2s infinite linear;
+    }
+    @keyframes runPacket {
+      0% { left: -60px; }
+      100% { left: 100%; }
+    }
+
+    /* ================= BITS TRANSFORMATION CONTAINER ================= */
+    .bits-transform-box {
+      margin-top: 20px;
+      background: rgba(2, 6, 23, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.6);
+    }
+    .transform-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 10px;
+    }
+    .transform-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #38BDF8;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .cipher-indicator {
+      font-size: 12px;
+      color: #10B981;
+      font-family: monospace;
+    }
+
+    /* Live Bit Stream Animation */
+    .bit-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+    .bit-label {
+      width: 140px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #94A3B8;
+      text-transform: uppercase;
+    }
+    .bit-display {
+      flex: 1;
+      font-family: 'Courier New', monospace;
+      font-size: 15px;
+      letter-spacing: 2px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      overflow-x: auto;
+      white-space: nowrap;
+      transition: all 0.3s ease;
+    }
+    .bit-plain {
+      color: #38BDF8;
+    }
+    .bit-binary {
+      color: #FCD34D;
+    }
+    .bit-scrambled {
+      color: #C084FC;
+      animation: bitFlicker 0.2s infinite;
+    }
+    @keyframes bitFlicker {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.85; }
+    }
+    .bit-final {
+      color: #34D399;
+      font-weight: bold;
+    }
+
+    /* Explanatory Caption Banner */
+    .caption-banner {
+      margin-top: 18px;
+      background: rgba(15, 23, 42, 0.95);
+      border-left: 4px solid #00F0FF;
+      padding: 14px 20px;
+      border-radius: 0 12px 12px 0;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5);
+    }
+    .caption-action {
+      font-size: 13px;
+      font-weight: 800;
+      color: #38BDF8;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+    .caption-text {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #F1F5F9;
+    }
+
+    /* Bottom Control Bar */
+    .control-bar {
+      padding: 16px 24px;
+      background: rgba(15, 23, 42, 0.95);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .play-btn {
+      background: linear-gradient(135deg, #0284C7, #0369A1);
+      color: #FFF;
+      border: none;
+      padding: 10px 24px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+    .play-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(2, 132, 199, 0.4);
+    }
+    .progress-track {
+      flex: 1;
+      height: 8px;
+      background: #1E293B;
+      border-radius: 4px;
+      position: relative;
+      cursor: pointer;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0284C7, #00F0FF);
+      border-radius: 4px;
+      transition: width 0.1s linear;
+    }
+    .btn-sub {
+      background: #1E293B;
+      color: #94A3B8;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-sub:hover {
+      background: #334155;
+      color: #FFF;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="video-card">
+    <!-- Top HUD -->
+    <div class="hud-header">
+      <div class="project-badge">
+        <div class="pulse-dot"></div>
+        <span>QUANT: Post-Quantum End-to-End Workflow</span>
+      </div>
+      <div class="step-pill" id="stepPill">STEP 1: HANDSHAKE INITIATION</div>
+      <div class="timer-display" id="timer">00:00 / 01:00</div>
+    </div>
+
+    <!-- Live Stage Animation -->
+    <div class="stage">
+      <!-- 3 Nodes Architecture Diagram -->
+      <div class="network-nodes">
+        <!-- Node 1: Alice -->
+        <div class="node-box" id="nodeAlice">
+          <div class="node-icon">💻</div>
+          <div class="node-title">Alice (Client A)</div>
+          <div class="node-sub" id="aliceSub">Ephemeral ML-KEM-768 Ready</div>
+        </div>
+
+        <!-- Node 2: Network / Wiretap / Quantum Shield -->
+        <div class="wire-container" id="nodeWire">
+          <div class="wire-status" id="wireStatus">UNTRUSTED NETWORK (WEBSOCKETS)</div>
+          <div class="packet-lane">
+            <div class="packet-runner" id="packetRunner"></div>
+          </div>
+          <div style="font-size: 11px; color: #64748B;" id="wireSub">Quantum Wiretap Active • Monitoring</div>
+        </div>
+
+        <!-- Node 3: Bob -->
+        <div class="node-box" id="nodeBob">
+          <div class="node-icon">🖥️</div>
+          <div class="node-title">Bob (Client B)</div>
+          <div class="node-sub" id="bobSub">Listening for Handshake</div>
+        </div>
+      </div>
+
+      <!-- ================= BITS TRANSFORMATION LIVE ENGINE ================= -->
+      <div class="bits-transform-box">
+        <div class="transform-header">
+          <div class="transform-title">🔬 Real-Time Bit Transformation & Cryptographic Pipeline</div>
+          <div class="cipher-indicator" id="cipherBadge">MODE: IDLE</div>
+        </div>
+
+        <!-- Row 1: Plaintext -->
+        <div class="bit-row">
+          <div class="bit-label">1. Human Text:</div>
+          <div class="bit-display bit-plain" id="txtPlain">where are u</div>
+        </div>
+
+        <!-- Row 2: Raw Binary Bits -->
+        <div class="bit-row">
+          <div class="bit-label">2. Raw Binary (8-bit):</div>
+          <div class="bit-display bit-binary" id="txtBinary">01110111 01101000 01100101 01110010 01100101 00100000 01100001 01110010 01100101 00100000 01110101</div>
+        </div>
+
+        <!-- Row 3: Scrambled Bits (AES-256 S-Box + IV XOR) -->
+        <div class="bit-row">
+          <div class="bit-label">3. AES Scrambling:</div>
+          <div class="bit-display bit-scrambled" id="txtScramble">11010110 00111001 10101001 01001110 11110001 01010110 00011010 10011101 11000011 01101110 00010111</div>
+        </div>
+
+        <!-- Row 4: Final Packet with Auth Tag & Signature -->
+        <div class="bit-row">
+          <div class="bit-label">4. Quantum Packet:</div>
+          <div class="bit-display bit-final" id="txtPacket">[Ciphertext: WvXi60LW4JJ8oOE=] + [IV: nMCT6R...] + [Auth Tag: hcZByw...] + [ML-DSA Sig]</div>
+        </div>
+      </div>
+
+      <!-- Caption Box explaining the story -->
+      <div class="caption-banner">
+        <div class="caption-action" id="captionAction">PHASE 1: HANDSHAKE INITIATION (0s - 12s)</div>
+        <div class="caption-text" id="captionDesc">
+          Alice selects Bob and clicks 'Execute Handshake'. Alice generates ephemeral ML-KEM-768 + X25519 public keys. No secret is sent across the internet!
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div class="control-bar">
+      <button class="play-btn" id="playBtn" onclick="togglePlay()">
+        <span id="playIcon">▶</span> <span id="playText">Play 60s Flow</span>
+      </button>
+      <div class="progress-track" id="progressTrack" onclick="seek(event)">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <button class="btn-sub" onclick="restart()">↺ Replay</button>
+      <button class="btn-sub" id="voiceBtn" onclick="toggleVoice()">🔊 Voice: ON</button>
+    </div>
+  </div>
+
+  <script>
+    let isPlaying = false;
+    let currentTime = 0;
+    const duration = 60;
+    let lastTime = null;
+    let voiceEnabled = true;
+    let lastSpokenPhase = -1;
+
+    const phases = [
+      {
+        start: 0,
+        end: 12,
+        pill: "STEP 1: HANDSHAKE INITIATION",
+        action: "PHASE 1: 2-PARTY HANDSHAKE & CONSENT",
+        desc: "Alice selects Bob and clicks 'Execute Handshake'. Alice generates an ephemeral ML-KEM-768 public key. Bob gets a real-time consent modal via WebSockets and clicks 'Accept'.",
+        voice: "Alice selects Bob and initiates a handshake. Bob receives a real-time prompt via WebSockets and clicks Accept.",
+        aliceActive: true,
+        wireActive: true,
+        bobActive: true,
+        aliceSub: "Generating Lattice Public Key",
+        bobSub: "Accepted Handshake Request",
+        wireStatus: "EXCHANGING PUBLIC KEYS ONLY",
+        wireSub: "Zero Secret Keys Transmitted",
+        cipherBadge: "STATUS: HANDSHAKE IN PROGRESS",
+        plain: "where are u",
+        binary: "01110111 01101000 01100101 01110010 01100101...",
+        scramble: "WAITING FOR SHARED SESSION KEY...",
+        packet: "KEM Public Key + X25519 Ephemeral Key"
+      },
+      {
+        start: 12,
+        end: 25,
+        pill: "STEP 2: LATTICE KEY DERIVATION (1.2 ms)",
+        action: "PHASE 2: IDENTICAL KEY DERIVATION WITHOUT SENDING KEYS",
+        desc: "Bob encapsulates a secret against Alice's ML-KEM public key. Both feed secrets into HKDF-SHA-384. In 1.2 ms, both compute the EXACT SAME 256-bit AES Session Key!",
+        voice: "In just 1.2 milliseconds, using 768-dimensional lattice math, both machines derive an identical 256-bit AES session key without ever sending the key over the internet!",
+        aliceActive: true,
+        wireActive: false,
+        bobActive: true,
+        aliceSub: "Derived Key: 0x9f8b...e12a (AES-256)",
+        bobSub: "Derived Key: 0x9f8b...e12a (MATCH!)",
+        wireStatus: "SESSION ESTABLISHED (1.2 ms)",
+        wireSub: "NIST FIPS 203 Approved • Keys Synchronized",
+        cipherBadge: "STATUS: DUAL-LOCK ACTIVE (256-bit)",
+        plain: "where are u",
+        binary: "01110111 01101000 01100101 01110010 01100101...",
+        scramble: "DERIVING 256-BIT SESSION KEY VIA HKDF...",
+        packet: "KEM Ciphertext Verified • Handshake Complete"
+      },
+      {
+        start: 25,
+        end: 42,
+        pill: "STEP 3: BITS TRANSFORMATION & SIGNATURE",
+        action: "PHASE 3: HOW THE BITS TRANSFORM INTO QUANTUM SHIELDS",
+        desc: "Alice types 'where are u'. Characters turn into 88 binary bits. AES-256-GCM + random IV scrambles the bits into unreadable Ciphertext. A 128-bit Auth Tag seal and ML-DSA-65 signature are stamped!",
+        voice: "Now watch the bits transform! The message 'where are u' turns into binary, gets scrambled by AES-256, sealed with an Auth Tag, and stamped with a post-quantum Dilithium signature.",
+        aliceActive: true,
+        wireActive: true,
+        bobActive: false,
+        aliceSub: "Encrypting with Session Key + IV",
+        bobSub: "Waiting for incoming packet",
+        wireStatus: "TRANSMITTING 4-LAYER PROTECTED PACKET",
+        wireSub: "Ciphertext + IV + Auth Tag + Signature",
+        cipherBadge: "STATUS: ENCRYPTED & SIGNED (AES-GCM)",
+        plain: "where are u",
+        binary: "01110111 01101000 01100101 01110010 01100101 00100000 01100001 01110010 01100101 00100000 01110101",
+        scramble: "11010110 00111001 10101001 01001110 11110001 01010110 00011010 10011101 11000011 01101110 00010111",
+        packet: "Cipher: WvXi60LW4JJ8oOE= | IV: nMCT... | Tag: hcZByw... | ML-DSA"
+      },
+      {
+        start: 42,
+        end: 52,
+        pill: "STEP 4: UNTRUSTED WIRE & ATTACK BLOCKED",
+        action: "PHASE 4: HACKER INTERCEPTION & BIT-FLIP ATTACK BLOCKED",
+        desc: "A hacker intercepts the packet and flips a single bit (0 -> 1) trying to alter the message. The GCM Auth Tag detects the mismatch immediately and vaporizes the corrupted packet!",
+        voice: "A hacker intercepts the packet and tries to alter a bit. But our GCM Auth Tag instantly detects the tampering and completely blocks the attack!",
+        aliceActive: false,
+        wireActive: true,
+        bobActive: false,
+        aliceSub: "Transmission Sent",
+        bobSub: "Intercept Shield Active",
+        wireStatus: "ATTACK DETECTED: WIRE-TAMPERING / MITM",
+        wireSub: "GCM Auth Tag Mismatch -> ATTACK BLOCKED!",
+        cipherBadge: "DEFENSE: SHIELD ACTIVATED (ACCESS DENIED)",
+        plain: "where are u",
+        binary: "01110111 [BIT FLIP DETECTED: 1 -> 0 TAMPER]",
+        scramble: "ERROR: GCM INTEGRITY CHECK FAILED ON WIRE",
+        packet: "SECURITY SHIELD: ACCESS DENIED - TAMPERING THWARTED"
+      },
+      {
+        start: 52,
+        end: 60,
+        pill: "STEP 5: RECEPTION & ZERO-LATENCY DECRYPT",
+        action: "PHASE 5: BOB VERIFIES SIGNATURE & READS CLEAN TEXT",
+        desc: "The authentic packet arrives at Bob. Bob checks Alice's ML-DSA-65 signature, confirms the Auth Tag seal, and decrypts the bits back into clean text: 'where are u'!",
+        voice: "Bob receives the verified packet, checks the Dilithium signature, and reads the original message. Unbroken quantum security achieved!",
+        aliceActive: true,
+        wireActive: true,
+        bobActive: true,
+        aliceSub: "Encrypted Message Delivered",
+        bobSub: "Decrypted: 'where are u' (100% Match)",
+        wireStatus: "TRANSMISSION COMPLETE • SECURE",
+        wireSub: "Zero-Knowledge Forward Secrecy Ensured",
+        cipherBadge: "STATUS: VERIFIED & DECRYPTED",
+        plain: "where are u (Decrypted Successfully!)",
+        binary: "01110111 01101000 01100101 01110010 01100101 00100000 01100001 01110010 01100101 00100000 01110101",
+        scramble: "Bits Unscrambled via 256-bit Session Key",
+        packet: "Plaintext Restored: 'where are u'"
+      }
+    ];
+
+    function speak(text) {
+      if (!voiceEnabled || !window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 1.05;
+      u.lang = 'en-US';
+      window.speechSynthesis.speak(u);
+    }
+
+    function renderLoop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const delta = (timestamp - lastTime) / 1000;
+      lastTime = timestamp;
+
+      if (isPlaying) {
+        currentTime += delta;
+        if (currentTime >= duration) {
+          currentTime = duration;
+          isPlaying = false;
+          updatePlayBtn();
+        }
+      }
+
+      // Update timer & progress
+      const secs = Math.floor(currentTime % 60).toString().padStart(2, '0');
+      document.getElementById('timer').innerText = `00:${secs} / 01:00`;
+      document.getElementById('progressFill').style.width = `${(currentTime / duration) * 100}%`;
+
+      // Find current phase
+      let idx = phases.findIndex(p => currentTime >= p.start && currentTime < p.end);
+      if (idx === -1) idx = phases.length - 1;
+      const p = phases[idx];
+
+      // Voice trigger
+      if (isPlaying && idx !== lastSpokenPhase) {
+        lastSpokenPhase = idx;
+        speak(p.voice);
+      }
+
+      // Update UI elements
+      document.getElementById('stepPill').innerText = p.pill;
+      document.getElementById('captionAction').innerText = p.action;
+      document.getElementById('captionDesc').innerText = p.desc;
+      document.getElementById('wireStatus').innerText = p.wireStatus;
+      document.getElementById('wireSub').innerText = p.wireSub;
+      document.getElementById('cipherBadge').innerText = p.cipherBadge;
+      document.getElementById('aliceSub').innerText = p.aliceSub;
+      document.getElementById('bobSub').innerText = p.bobSub;
+
+      // Update Bit displays
+      document.getElementById('txtPlain').innerText = p.plain;
+      document.getElementById('txtBinary').innerText = p.binary;
+      document.getElementById('txtScramble').innerText = p.scramble;
+      document.getElementById('txtPacket').innerText = p.packet;
+
+      // Highlight active node
+      document.getElementById('nodeAlice').className = 'node-box' + (p.aliceActive ? ' active' : '');
+      document.getElementById('nodeBob').className = 'node-box' + (p.bobActive ? ' active' : '');
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      if (isPlaying && currentTime >= duration) {
+        currentTime = 0;
+        lastSpokenPhase = -1;
+      }
+      updatePlayBtn();
+    }
+
+    function updatePlayBtn() {
+      document.getElementById('playIcon').innerText = isPlaying ? '⏸' : '▶';
+      document.getElementById('playText').innerText = isPlaying ? 'Pause' : 'Play 60s Flow';
+    }
+
+    function restart() {
+      currentTime = 0;
+      lastSpokenPhase = -1;
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      isPlaying = true;
+      updatePlayBtn();
+    }
+
+    function seek(e) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const ratio = (e.clientX - rect.left) / rect.width;
+      currentTime = ratio * duration;
+      lastSpokenPhase = -1;
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    }
+
+    function toggleVoice() {
+      voiceEnabled = !voiceEnabled;
+      document.getElementById('voiceBtn').innerText = voiceEnabled ? '🔊 Voice: ON' : '🔇 Voice: OFF';
+      if (!voiceEnabled && window.speechSynthesis) window.speechSynthesis.cancel();
+    }
+
+    requestAnimationFrame(renderLoop);
+  </script>
+</body>
+</html>

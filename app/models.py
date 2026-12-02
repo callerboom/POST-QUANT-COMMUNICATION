@@ -49,6 +49,7 @@ class Message(db.Model):
     mode = db.Column(db.String(30), nullable=False) # 'Classical', 'Modern Classical', 'PQC', 'Hybrid'
     sequence_number = db.Column(db.Integer, nullable=False)
     timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+    expires_at = db.Column(db.DateTime, nullable=True)
 
     sender = db.relationship('User', foreign_keys=[sender_id])
     receiver = db.relationship('User', foreign_keys=[receiver_id])
@@ -66,7 +67,8 @@ class Message(db.Model):
             'signature_type': self.signature_type,
             'mode': self.mode,
             'sequence_number': self.sequence_number,
-            'timestamp': self.timestamp.isoformat()
+            'timestamp': self.timestamp.isoformat(),
+            'expires_at': self.expires_at.isoformat() if self.expires_at else None
         }
 
 class Email(db.Model):
@@ -252,6 +254,7 @@ class UserChatPreference(db.Model):
     is_blocked = db.Column(db.Boolean, default=False)
     is_locked = db.Column(db.Boolean, default=False)
     lock_pin_hash = db.Column(db.String(255), nullable=True)
+    disappearing_days = db.Column(db.Integer, default=0) # 0 = Off, 1 = 1 day, 7 = 7 days, etc.
     updated_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     user = db.relationship('User', foreign_keys=[user_id])
@@ -269,5 +272,36 @@ class UserChatPreference(db.Model):
             'is_blocked': self.is_blocked,
             'is_locked': self.is_locked,
             'has_pin': bool(self.lock_pin_hash),
+            'disappearing_days': self.disappearing_days or 0,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None
+        }
+
+class UserReport(db.Model):
+    __tablename__ = 'user_reports'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    reporter_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    reported_user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    message_id = db.Column(db.Integer, db.ForeignKey('messages.id'), nullable=True)
+    reason = db.Column(db.String(100), nullable=False) # e.g. 'Harassment', 'Spam', 'Screenshot Abuse', 'Tampering'
+    details = db.Column(db.Text, nullable=True)
+    status = db.Column(db.String(30), default='PENDING') # 'PENDING', 'RESOLVED', 'DISMISSED'
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    reporter = db.relationship('User', foreign_keys=[reporter_id])
+    reported_user = db.relationship('User', foreign_keys=[reported_user_id])
+    message = db.relationship('Message', foreign_keys=[message_id])
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'reporter_id': self.reporter_id,
+            'reporter_username': self.reporter.username if self.reporter else 'Unknown',
+            'reported_user_id': self.reported_user_id,
+            'reported_username': self.reported_user.username if self.reported_user else 'Unknown',
+            'message_id': self.message_id,
+            'reason': self.reason,
+            'details': self.details,
+            'status': self.status,
+            'created_at': self.created_at.isoformat()
         }

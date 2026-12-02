@@ -8,6 +8,9 @@ let activeSession = { secured: false, hash: '', mode: '' };
 let localSequenceNumber = 1;
 let benchmarkChart = null;
 
+// Real-time peer presence tracking
+const onlineUsersSet = new Set();
+
 // Advanced Chat Feature States
 let chatPreferences = { peers: {}, groups: {} };
 let currentChatFolder = 'active'; // 'active' or 'archived'
@@ -40,6 +43,9 @@ document.addEventListener('DOMContentLoaded', () => {
     setupChatMenuDropdown();
     setupWhatsAppProfileDrawer();
     setupCryptoLabSandbox();
+    setupScreenshotProtection();
+    setupDisappearingModal();
+    setupReportModal();
 });
 
 // Password Visibility Toggle (Show / Hide Password)
@@ -118,14 +124,23 @@ function userLoggedIn(user) {
     currentUser = user;
     document.getElementById('auth-section').style.display = 'none';
     document.getElementById('app-layout').style.display = 'flex';
-    document.getElementById('profile-username').innerText = currentUser.username;
-    document.getElementById('profile-email').innerText = currentUser.email;
+    const profileUserEl = document.getElementById('profile-username');
+    if (profileUserEl) profileUserEl.innerText = currentUser.username;
+    const profileEmailEl = document.getElementById('profile-email');
+    if (profileEmailEl) profileEmailEl.innerText = currentUser.email;
 
     syncWhatsAppProfileToUI();
     
     initSocket();
+    if (socket && socket.connected && currentUser && currentUser.id) {
+        socket.emit('register_session', { user_id: currentUser.id });
+        socket.emit('get_online_users');
+    }
     loadDashboardStats();
-    loadChatPreferences();
+    loadChatPreferences().then(() => {
+        loadChatUsers();
+        loadGroupChats();
+    });
     if (window.lucide) lucide.createIcons();
 }
 
@@ -206,23 +221,72 @@ function setupAuthForms() {
         .catch(() => authError.innerText = 'Server error during registration.');
     };
     
-    document.getElementById('logout-btn').onclick = () => {
-        fetch('/auth/logout', { method: 'POST' }).then(() => {
-            currentUser = null;
-            if (socket) socket.disconnect();
-            showAuthScreen();
-        });
-    };
+    const logoutBtn = document.getElementById('logout-btn');
+    if (logoutBtn) {
+        logoutBtn.onclick = logoutUser;
+    }
 }
+
+function logoutUser() {
+    fetch('/auth/logout', { method: 'POST' }).then(() => {
+        currentUser = null;
+        if (socket) socket.disconnect();
+        showAuthScreen();
+    });
+}
+
+let socketInitialized = false;
 
 // WebSocket Connection & Real-Time Security Monitor Listener
 function initSocket() {
-    socket = io();
+    if (!socket) {
+        socket = io({
+            reconnection: true,
+            reconnectionAttempts: Infinity,
+            reconnectionDelay: 1000,
+            reconnectionDelayMax: 5000,
+            timeout: 20000
+        });
+    }
+
+    if (currentUser && currentUser.id && socket.connected) {
+        socket.emit('register_session', { user_id: currentUser.id });
+        socket.emit('get_online_users');
+    }
+
+    if (socketInitialized) return;
+    socketInitialized = true;
     
     socket.on('connect', () => {
         console.log("Connected to PQC Platform WebSockets.");
         if (currentUser && currentUser.id) {
             socket.emit('register_session', { user_id: currentUser.id });
+            socket.emit('get_online_users');
+        }
+    });
+
+    socket.on('reconnect', () => {
+        console.log("Reconnected to PQC Platform WebSockets.");
+        if (currentUser && currentUser.id) {
+            socket.emit('register_session', { user_id: currentUser.id });
+            socket.emit('get_online_users');
+        }
+        loadChatUsers();
+    });
+
+    socket.on('online_users_sync', (data) => {
+        if (data && Array.isArray(data.online_user_ids)) {
+            onlineUsersSet.clear();
+            data.online_user_ids.forEach(id => onlineUsersSet.add(Number(id)));
+            cachedUsers.forEach(u => {
+                u.is_online = onlineUsersSet.has(Number(u.id));
+            });
+            renderChatUsers();
+            if (activePeer) {
+                const isPeerOnline = onlineUsersSet.has(Number(activePeer.id));
+                activePeer.is_online = isPeerOnline;
+                updateChatPeerStatusUI(isPeerOnline);
+            }
         }
     });
     
@@ -288,6 +352,7 @@ function initSocket() {
     socket.on('handshake_established', (data) => {
         const banner = document.getElementById('handshake-pending-banner');
         if (banner) banner.style.display = 'none';
+        if (typeof window.hideScreenshotShield === 'function') window.hideScreenshotShield();
 
         // Auto-open chat if not open yet
         if (!activePeer || String(activePeer.id) !== String(data.peer_id)) {
@@ -362,23 +427,122 @@ function initSocket() {
     });
     
     socket.on('attack_detected', (data) => {
-        alert(`SECURITY ALERT: ${data.attack_type}\nDetails: ${data.details}`);
+        showBottomToast("Security Alert", `${data.attack_type}: ${data.details}`, "danger", 5000);
         appendConsoleLog(`BLOCKING ALERT: ${data.attack_type} - ${data.details}`, 'danger');
         updateDashboardCounters('attacks');
     });
 
+    socket.on('screenshot_attempt_alert', (data) => {
+        showBottomToast("Security Alert", data.message || "Peer attempted to take a screenshot of this secure conversation.", "danger", 5000);
+        appendConsoleLog(`SCREENSHOT ATTEMPT: Intercepted capture attempt in active conversation.`, 'danger');
+    });
+
+    socket.on('disappearing_timer_updated', (data) => {
+        if (activePeer && activePeer.id === data.peer_id) {
+            updateDisappearingBadge(data.days);
+            showBottomToast(
+                "Disappearing Messages",
+                `${data.updated_by} set messages to disappear after ${data.days > 0 ? data.days + ' day(s)' : 'being kept permanently'}.`,
+                "info",
+                4000
+            );
+        }
+    });
+
     // Real-time online/offline status update
     socket.on('user_status_changed', (data) => {
-        const userItem = document.querySelector(`.user-item[data-user-id="${data.user_id}"]`);
-        if (!userItem) return;
-        const statusEl = userItem.querySelector('.user-status');
-        if (!statusEl) return;
-        if (data.is_online) {
-            statusEl.className = 'user-status status-online';
-            statusEl.innerHTML = '<span class="status-dot"></span>Online';
+        const uid = Number(data.user_id);
+        const isOnline = Boolean(data.is_online);
+
+        if (isOnline) {
+            onlineUsersSet.add(uid);
         } else {
-            statusEl.className = 'user-status status-offline';
-            statusEl.innerHTML = '<span class="status-dot"></span>Offline';
+            onlineUsersSet.delete(uid);
+        }
+
+        // Update in cachedUsers array
+        const cached = cachedUsers.find(u => Number(u.id) === uid);
+        if (cached) {
+            cached.is_online = isOnline;
+        }
+
+        // Update in sidebar user item DOM
+        const userItem = document.querySelector(`.user-item[data-user-id="${uid}"]`);
+        if (userItem) {
+            const statusEl = userItem.querySelector('.user-status');
+            if (statusEl) {
+                statusEl.className = `user-status ${isOnline ? 'status-online' : 'status-offline'}`;
+                statusEl.innerHTML = `<span class="status-dot"></span>${isOnline ? 'Online' : 'Offline'}`;
+            }
+        }
+
+        // Update in active peer chat header if currently chatting with this user
+        if (activePeer && Number(activePeer.id) === uid) {
+            activePeer.is_online = isOnline;
+            updateChatPeerStatusUI(isOnline);
+        }
+    });
+
+    socket.on('error', (data) => {
+        const msg = (data && data.message) || (typeof data === 'string' ? data : 'Socket error occurred.');
+        console.warn("Socket error:", msg);
+        showBottomToast("Notice", msg, "warn", 4000);
+    });
+
+    // Keepalive Heartbeat & User Status Refresh (every 10 seconds)
+    setInterval(() => {
+        if (socket && socket.connected && currentUser && currentUser.id) {
+            socket.emit('heartbeat', { user_id: currentUser.id });
+        }
+        
+        // Periodically sync user status from backend if on chat section
+        const chatSec = document.getElementById('chat-section');
+        if (chatSec && chatSec.classList.contains('active') && currentUser) {
+            fetch('/api/users')
+                .then(res => res.json())
+                .then(users => {
+                    if (Array.isArray(users)) {
+                        users.forEach(nu => {
+                            if (nu.is_online) onlineUsersSet.add(Number(nu.id));
+                            const existing = cachedUsers.find(u => Number(u.id) === Number(nu.id));
+                            if (existing) {
+                                existing.is_online = Boolean(nu.is_online) || onlineUsersSet.has(Number(nu.id));
+                                const userItem = document.querySelector(`.user-item[data-user-id="${nu.id}"]`);
+                                if (userItem) {
+                                    const statusEl = userItem.querySelector('.user-status');
+                                    if (statusEl) {
+                                        statusEl.className = `user-status ${existing.is_online ? 'status-online' : 'status-offline'}`;
+                                        statusEl.innerHTML = `<span class="status-dot"></span>${existing.is_online ? 'Online' : 'Offline'}`;
+                                    }
+                                }
+                            } else {
+                                cachedUsers.push(nu);
+                            }
+                        });
+                        if (activePeer) {
+                            const match = users.find(u => Number(u.id) === Number(activePeer.id));
+                            const isPeerOnline = match ? Boolean(match.is_online) : onlineUsersSet.has(Number(activePeer.id));
+                            activePeer.is_online = isPeerOnline;
+                            updateChatPeerStatusUI(isPeerOnline);
+                        }
+                    }
+                })
+                .catch(() => {});
+        }
+    }, 10000);
+
+    // Tab Visibility & Mobile Wakeup Recovery
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            if (socket) {
+                if (!socket.connected) {
+                    socket.connect();
+                } else if (currentUser && currentUser.id) {
+                    socket.emit('register_session', { user_id: currentUser.id });
+                    socket.emit('get_online_users');
+                }
+            }
+            loadChatUsers();
         }
     });
 
@@ -389,21 +553,85 @@ function initSocket() {
 // Navigation Handler
 function setupNavigation() {
     const navItems = document.querySelectorAll('.nav-item');
+    const groupHeader = document.getElementById('nav-header-security');
+    const secGroup = document.getElementById('nav-group-security');
+
+    if (groupHeader && secGroup) {
+        groupHeader.onclick = (e) => {
+            e.stopPropagation();
+            const wasOpen = secGroup.classList.contains('open');
+            const isChildActive = secGroup.classList.contains('has-active');
+            if (!wasOpen) {
+                secGroup.classList.add('open');
+                // Automatically land on first item (Crypto Lab) if no security subitem is active
+                if (!isChildActive) {
+                    navigateTo('crypto-lab-section');
+                }
+            } else {
+                secGroup.classList.remove('open');
+            }
+        };
+    }
+
     navItems.forEach(item => {
+        if (item.classList.contains('nav-group-header')) return;
+
         item.onclick = () => {
             const targetSection = item.getAttribute('data-target');
-            navItems.forEach(i => i.classList.remove('active'));
+            if (!targetSection) return;
+
+            navItems.forEach(i => {
+                if (!i.classList.contains('nav-group-header')) i.classList.remove('active');
+            });
             item.classList.add('active');
+
+            if (item.classList.contains('nav-subitem')) {
+                if (secGroup) {
+                    secGroup.classList.add('open');
+                    secGroup.classList.add('has-active');
+                }
+            } else {
+                if (secGroup) {
+                    secGroup.classList.remove('has-active');
+                }
+            }
+
             navigateTo(targetSection);
         };
     });
 }
 
 function navigateTo(sectionId) {
+    if (!sectionId) return;
+    if (sectionId !== 'chat-section') {
+        document.body.classList.remove('mobile-chat-view-active');
+    }
     document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
     const section = document.getElementById(sectionId);
     if (section) section.classList.add('active');
     
+    // Synchronize nav item active state
+    const secGroup = document.getElementById('nav-group-security');
+    const securitySections = ['crypto-lab-section', 'benchmark-section', 'audit-section'];
+
+    document.querySelectorAll('.nav-item').forEach(i => {
+        if (i.classList.contains('nav-group-header')) return;
+        if (i.getAttribute('data-target') === sectionId) {
+            i.classList.add('active');
+        } else {
+            i.classList.remove('active');
+        }
+    });
+
+    if (secGroup) {
+        if (securitySections.includes(sectionId)) {
+            secGroup.classList.add('open');
+            secGroup.classList.add('has-active');
+        } else {
+            secGroup.classList.remove('has-active');
+        }
+    }
+
     if (sectionId === 'chat-section') {
         loadChatPreferences().then(() => {
             loadChatUsers();
@@ -532,9 +760,26 @@ function loadChatUsers() {
     fetch('/api/users')
         .then(res => res.json())
         .then(users => {
-            cachedUsers = Array.isArray(users) ? users : [];
+            if (Array.isArray(users)) {
+                users.forEach(u => {
+                    if (onlineUsersSet.has(Number(u.id))) {
+                        u.is_online = true;
+                    } else if (u.is_online) {
+                        onlineUsersSet.add(Number(u.id));
+                    }
+                });
+                cachedUsers = users;
+            } else {
+                cachedUsers = [];
+            }
             renderChatUsers();
-        });
+            if (activePeer) {
+                const isPeerOnline = onlineUsersSet.has(Number(activePeer.id));
+                activePeer.is_online = isPeerOnline;
+                updateChatPeerStatusUI(isPeerOnline);
+            }
+        })
+        .catch(() => {});
 }
 
 function renderChatUsers() {
@@ -795,6 +1040,24 @@ function openCreateGroupModal() {
     }
 }
 
+function updateChatPeerStatusUI(isOnline) {
+    const peerRadarDot = document.getElementById('chat-peer-radar-dot');
+    const peerSubEl = document.getElementById('chat-peer-sub');
+    if (peerRadarDot) {
+        peerRadarDot.style.background = isOnline ? '#00e676' : '#64748b';
+        peerRadarDot.style.boxShadow = isOnline ? '0 0 8px #00e676' : 'none';
+    }
+    if (peerSubEl) {
+        peerSubEl.style.display = 'inline-flex';
+        peerSubEl.style.alignItems = 'center';
+        peerSubEl.style.gap = '5px';
+        peerSubEl.style.color = isOnline ? '#00e676' : 'var(--text-muted)';
+        peerSubEl.style.fontSize = '0.75rem';
+        peerSubEl.style.fontWeight = '600';
+        peerSubEl.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${isOnline ? '#00e676' : '#64748b'};display:inline-block;${isOnline ? 'box-shadow:0 0 6px #00e676;' : ''}"></span> ${isOnline ? 'Online' : 'Offline'}`;
+    }
+}
+
 function openHandshakeRequestModal(data) {
     const modal = document.getElementById('handshake-request-modal');
     if (!modal) return;
@@ -819,6 +1082,7 @@ function openHandshakeRequestModal(data) {
         acceptBtn.onclick = () => {
             modal.style.display = 'none';
             socket.emit('accept_handshake', {
+                responder_id: currentUser ? currentUser.id : null,
                 initiator_id: data.initiator_id,
                 mode: data.mode,
                 nist_level: data.nist_level,
@@ -826,10 +1090,11 @@ function openHandshakeRequestModal(data) {
             });
 
             // Find or construct initiator user object and open chat immediately
-            const peerObj = cachedUsers.find(u => u.id === data.initiator_id) || {
+            const peerObj = cachedUsers.find(u => Number(u.id) === Number(data.initiator_id)) || {
                 id: data.initiator_id,
                 username: data.initiator_username,
-                email: data.initiator_email || `${data.initiator_username}@pqc.local`
+                email: data.initiator_email || `${data.initiator_username}@pqc.local`,
+                is_online: true
             };
             startChatWith(peerObj, true);
         };
@@ -839,6 +1104,7 @@ function openHandshakeRequestModal(data) {
         declineBtn.onclick = () => {
             modal.style.display = 'none';
             socket.emit('decline_handshake', {
+                responder_id: currentUser ? currentUser.id : null,
                 initiator_id: data.initiator_id
             });
         };
@@ -861,22 +1127,17 @@ function startChatWith(peer, preserveSession = false) {
     
     const chatLayout = document.querySelector('.chat-layout');
     if (chatLayout) chatLayout.classList.add('mobile-in-chat');
+    document.body.classList.add('mobile-chat-view-active');
     
     const peerNameEl = document.getElementById('chat-peer-name');
-    const peerSubEl = document.getElementById('chat-peer-sub');
     const peerAvatarEl = document.getElementById('chat-peer-avatar');
-    const peerRadarDot = document.getElementById('chat-peer-radar-dot');
     
     if (peerNameEl) peerNameEl.innerText = peer.username;
     if (peerAvatarEl) peerAvatarEl.innerText = (peer.username || '?')[0].toUpperCase();
-    if (peerRadarDot) {
-        peerRadarDot.style.background = peer.is_online ? '#00e676' : '#64748b';
-        peerRadarDot.style.boxShadow = peer.is_online ? '0 0 8px #00e676' : 'none';
-    }
-    if (peerSubEl) {
-        peerSubEl.style.display = 'none';
-        peerSubEl.innerText = '';
-    }
+    
+    const isPeerOnline = onlineUsersSet.has(Number(peer.id)) || Boolean(peer.is_online);
+    peer.is_online = isPeerOnline;
+    updateChatPeerStatusUI(isPeerOnline);
     
     // Clear unread mark from sidebar item
     const userItem = document.querySelector(`.user-item[data-user-id="${peer.id}"]`);
@@ -885,6 +1146,7 @@ function startChatWith(peer, preserveSession = false) {
     document.getElementById('chat-room-placeholder').style.display = 'none';
     document.getElementById('chat-room-active').style.display = 'flex';
     document.getElementById('chat-messages').innerHTML = '';
+    if (typeof window.hideScreenshotShield === 'function') window.hideScreenshotShield();
     
     const banner = document.getElementById('handshake-pending-banner');
     if (banner) banner.style.display = 'none';
@@ -902,6 +1164,10 @@ function startChatWith(peer, preserveSession = false) {
     }
     
     loadChatHistory(peer.id);
+    fetch(`/api/chat/preferences/disappearing?peer_id=${peer.id}`)
+        .then(r => r.json())
+        .then(data => updateDisappearingBadge(data.disappearing_days || 0))
+        .catch(() => updateDisappearingBadge(0));
     if (window.lucide) lucide.createIcons();
 }
 
@@ -911,6 +1177,7 @@ function startGroupChat(group) {
     
     const chatLayout = document.querySelector('.chat-layout');
     if (chatLayout) chatLayout.classList.add('mobile-in-chat');
+    document.body.classList.add('mobile-chat-view-active');
     
     const peerNameEl = document.getElementById('chat-peer-name');
     const peerSubEl = document.getElementById('chat-peer-sub');
@@ -938,12 +1205,17 @@ function startGroupChat(group) {
     document.getElementById('chat-room-placeholder').style.display = 'none';
     document.getElementById('chat-room-active').style.display = 'flex';
     document.getElementById('chat-messages').innerHTML = '';
+    if (typeof window.hideScreenshotShield === 'function') window.hideScreenshotShield();
     
     localSequenceNumber = 1;
     updateChatHeaderControls();
     if (socket) socket.emit('join_group', { group_id: group.id });
     
     loadGroupChatHistory(group.id);
+    fetch(`/api/chat/preferences/disappearing?group_id=${group.id}`)
+        .then(r => r.json())
+        .then(data => updateDisappearingBadge(data.disappearing_days || 0))
+        .catch(() => updateDisappearingBadge(0));
     if (window.lucide) lucide.createIcons();
 }
 
@@ -1389,6 +1661,7 @@ function setupChatControls() {
         backBtn.onclick = () => {
             const chatLayout = document.querySelector('.chat-layout');
             if (chatLayout) chatLayout.classList.remove('mobile-in-chat');
+            document.body.classList.remove('mobile-chat-view-active');
         };
     }
 
@@ -1420,7 +1693,12 @@ function setupChatControls() {
                 if (desc) desc.innerText = `Waiting for ${activePeer.username} to accept the secure connection...`;
             }
             
-            socket.emit('initiate_handshake', { peer_id: activePeer.id, mode: activeMode, nist_level: nistLevel });
+            socket.emit('initiate_handshake', {
+                sender_id: currentUser ? currentUser.id : null,
+                peer_id: activePeer.id,
+                mode: activeMode,
+                nist_level: nistLevel
+            });
         };
     }
     
@@ -1435,6 +1713,7 @@ function updateSessionUI() {
     
     if (activeSession.secured) {
         if (banner) banner.style.display = 'none';
+        if (typeof window.hideScreenshotShield === 'function') window.hideScreenshotShield();
         if (badge) {
             badge.className = 'session-badge secured';
             let modeDisplay = activeSession.mode || 'Hybrid';
@@ -1447,7 +1726,7 @@ function updateSessionUI() {
         }
         if (handshakeBtn) {
             handshakeBtn.disabled = false;
-            handshakeBtn.innerText = 'Re-Key Session';
+            handshakeBtn.innerHTML = `<i data-lucide="refresh-cw" class="btn-icon-animated" style="width:14px;height:14px;margin-right:5px;"></i> <span id="handshake-btn-text">Re-Key Session</span>`;
         }
     } else {
         if (badge) {
@@ -1455,7 +1734,7 @@ function updateSessionUI() {
             badge.innerHTML = `<i data-lucide="shield-alert" style="width:12px;height:12px;margin-right:3px;"></i> UNSECURED`;
         }
         if (handshakeBtn && !handshakeBtn.disabled) {
-            handshakeBtn.innerText = 'Execute Handshake';
+            handshakeBtn.innerHTML = `<i data-lucide="zap" class="btn-icon-animated" style="width:14px;height:14px;margin-right:5px;"></i> <span id="handshake-btn-text">Execute Handshake</span>`;
         }
     }
     if (window.lucide) lucide.createIcons();
@@ -1484,15 +1763,32 @@ function setupChatMenuDropdown() {
     const itemPin = document.getElementById('menu-item-pin');
     const itemArchive = document.getElementById('menu-item-archive');
     const itemLock = document.getElementById('menu-item-lock');
+    const itemDisappearing = document.getElementById('menu-item-disappearing');
     const itemBlock = document.getElementById('menu-item-block');
+    const itemReport = document.getElementById('menu-item-report');
     const itemDelete = document.getElementById('menu-item-delete');
 
     if (itemInfo) itemInfo.onclick = () => { if (menu) menu.style.display = 'none'; openChatInfoModal(); };
     if (itemPin) itemPin.onclick = () => { if (menu) menu.style.display = 'none'; togglePinActiveChat(); };
     if (itemArchive) itemArchive.onclick = () => { if (menu) menu.style.display = 'none'; toggleArchiveActiveChat(); };
     if (itemLock) itemLock.onclick = () => { if (menu) menu.style.display = 'none'; configureLockActiveChat(); };
+    if (itemDisappearing) itemDisappearing.onclick = () => { if (menu) menu.style.display = 'none'; openDisappearingModal(); };
     if (itemBlock) itemBlock.onclick = () => { if (menu) menu.style.display = 'none'; toggleBlockActiveUser(); };
+    if (itemReport) itemReport.onclick = () => {
+        if (menu) menu.style.display = 'none';
+        if (activePeer) {
+            openReportModal(activePeer.id, activePeer.username);
+        } else if (activeGroup) {
+            showBottomToast("Report Notice", "To report group abuse, click the report flag on the specific user's message.", "info", 4000);
+        }
+    };
     if (itemDelete) itemDelete.onclick = () => { if (menu) menu.style.display = 'none'; deleteCurrentChat(); };
+
+    // Chat header disappearing badge click trigger
+    const disappearingBadge = document.getElementById('chat-disappearing-badge');
+    if (disappearingBadge) {
+        disappearingBadge.onclick = () => openDisappearingModal();
+    }
 }
 
 function sendMessage() {
@@ -1503,6 +1799,7 @@ function sendMessage() {
     // Group Chat message
     if (activeGroup) {
         socket.emit('send_group_message', {
+            sender_id: currentUser ? currentUser.id : null,
             group_id: activeGroup.id,
             message: text,
             mode: activeMode,
@@ -1543,6 +1840,7 @@ function sendMessage() {
             return;
         }
         socket.emit('send_message', {
+            sender_id: currentUser ? currentUser.id : null,
             peer_id: activePeer.id,
             encrypted_payload: cryptoPkg.encrypted_payload,
             iv: cryptoPkg.iv,
@@ -1563,14 +1861,34 @@ function sendMessage() {
 function appendMessage(data, type) {
     const scroller = document.getElementById('chat-messages');
     if (!scroller) return;
+
+    // Strict deduplication guard
+    if (data.id && document.getElementById(`msg-bubble-${data.id}`)) {
+        return;
+    }
+    if (data.iv && document.querySelector(`.message-bubble[data-msg-iv="${data.iv}"]`)) {
+        return;
+    }
+
     const bubble = document.createElement('div');
     bubble.className = `message-bubble ${type}`;
-    const bubbleId = `msg-bubble-${data.id || Math.random().toString(36).substr(2, 7)}`;
+    const bubbleId = data.id ? `msg-bubble-${data.id}` : `msg-bubble-${Math.random().toString(36).substr(2, 7)}`;
     bubble.id = bubbleId;
+    if (data.iv) bubble.setAttribute('data-msg-iv', data.iv);
     const detailId = `crypto-detail-${data.id || Math.random().toString(36).substr(2, 5)}`;
     
     const deleteBtnHtml = data.id 
         ? `<button class="msg-delete-btn" title="Delete message" onclick="deleteSingleMessage(${data.id}, '${bubbleId}')">🗑️</button>`
+        : '';
+        
+    const expiringTagHtml = data.expires_at 
+        ? `<span class="msg-expiring-tag" title="Disappearing message"><i data-lucide="clock" style="width:11px;height:11px;vertical-align:middle;"></i> Expiring</span>` 
+        : '';
+        
+    const reportSenderId = data.sender_id || (activePeer ? activePeer.id : 0);
+    const reportSenderName = (data.sender_username || (activePeer ? activePeer.username : 'User')).replace(/'/g, "\\'");
+    const reportBtnHtml = (type === 'received')
+        ? `<button class="msg-report-btn" title="Report message for misuse" onclick="openReportModal(${reportSenderId}, '${reportSenderName}', ${data.id || 'null'})"><i data-lucide="flag" style="width:11px;height:11px;vertical-align:middle;"></i></button>`
         : '';
         
     bubble.innerHTML = `
@@ -1585,23 +1903,36 @@ function appendMessage(data, type) {
             </div>
         </div>
         <div class="bubble-meta">
+            ${expiringTagHtml}
             <span class="crypto-tag">${data.mode || 'Hybrid'}</span>
             <span>#${data.sequence_number || 1}</span>
             <span>${data.timestamp ? new Date(data.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+            ${reportBtnHtml}
             ${deleteBtnHtml}
         </div>
     `;
     scroller.appendChild(bubble);
     scroller.scrollTop = scroller.scrollHeight;
+    if (window.lucide) lucide.createIcons();
 }
 
 function appendGroupMessage(data, type) {
     const scroller = document.getElementById('chat-messages');
     if (!scroller) return;
+
+    // Strict deduplication guard
+    if (data.id && document.getElementById(`msg-bubble-${data.id}`)) {
+        return;
+    }
+    if (data.iv && document.querySelector(`.message-bubble[data-msg-iv="${data.iv}"]`)) {
+        return;
+    }
+
     const bubble = document.createElement('div');
     bubble.className = `message-bubble ${type}`;
-    const bubbleId = `msg-bubble-${data.id || Math.random().toString(36).substr(2, 7)}`;
+    const bubbleId = data.id ? `msg-bubble-${data.id}` : `msg-bubble-${Math.random().toString(36).substr(2, 7)}`;
     bubble.id = bubbleId;
+    if (data.iv) bubble.setAttribute('data-msg-iv', data.iv);
     const detailId = `crypto-detail-${data.id || Math.random().toString(36).substr(2, 5)}`;
     
     const senderTag = (type === 'received' && data.sender_username) 
@@ -1610,6 +1941,16 @@ function appendGroupMessage(data, type) {
         
     const deleteBtnHtml = data.id 
         ? `<button class="msg-delete-btn" title="Delete message" onclick="deleteSingleMessage(${data.id}, '${bubbleId}')">🗑️</button>`
+        : '';
+
+    const expiringTagHtml = data.expires_at 
+        ? `<span class="msg-expiring-tag" title="Disappearing message"><i data-lucide="clock" style="width:11px;height:11px;vertical-align:middle;"></i> Expiring</span>` 
+        : '';
+
+    const reportSenderId = data.sender_id || 0;
+    const reportSenderName = (data.sender_username || 'User').replace(/'/g, "\\'");
+    const reportBtnHtml = (type === 'received')
+        ? `<button class="msg-report-btn" title="Report message for misuse" onclick="openReportModal(${reportSenderId}, '${reportSenderName}', ${data.id || 'null'})"><i data-lucide="flag" style="width:11px;height:11px;vertical-align:middle;"></i></button>`
         : '';
 
     bubble.innerHTML = `
@@ -1625,14 +1966,17 @@ function appendGroupMessage(data, type) {
             </div>
         </div>
         <div class="bubble-meta">
+            ${expiringTagHtml}
             <span class="crypto-tag">${data.mode || 'Hybrid'}</span>
             <span>#${data.sequence_number || 1}</span>
             <span>${data.timestamp ? new Date(data.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+            ${reportBtnHtml}
             ${deleteBtnHtml}
         </div>
     `;
     scroller.appendChild(bubble);
     scroller.scrollTop = scroller.scrollHeight;
+    if (window.lucide) lucide.createIcons();
 }
 
 function toggleCryptoDetails(elId) {
@@ -1924,11 +2268,44 @@ function readEmail(mailId) {
 // Encrypted Files Controller
 function setupFileControls() {
     const uploadForm = document.getElementById('file-upload-form');
+    const fileInput = document.getElementById('file-input');
+    const fileNamePreview = document.getElementById('file-name-preview');
+    const fileNameText = document.getElementById('file-name-text');
+    const fileSizeText = document.getElementById('file-size-text');
+    const customFileLabel = document.getElementById('custom-file-label');
+
+    if (fileInput) {
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files && fileInput.files[0]) {
+                const file = fileInput.files[0];
+                if (fileNameText) fileNameText.innerText = file.name;
+                if (fileSizeText) {
+                    const sizeKb = (file.size / 1024).toFixed(1);
+                    fileSizeText.innerText = sizeKb > 1024 ? `(${(sizeKb / 1024).toFixed(2)} MB)` : `(${sizeKb} KB)`;
+                }
+                if (fileNamePreview) fileNamePreview.style.display = 'inline-flex';
+                if (customFileLabel) customFileLabel.innerText = "Change File";
+            } else {
+                if (fileNamePreview) fileNamePreview.style.display = 'none';
+                if (customFileLabel) customFileLabel.innerText = "Browse File to Encrypt";
+            }
+            if (window.lucide) lucide.createIcons();
+        });
+    }
+
     if (uploadForm) uploadForm.onsubmit = (e) => {
         e.preventDefault();
-        const fileInput = document.getElementById('file-input');
-        if (!fileInput.files[0]) return;
+        if (!fileInput.files || !fileInput.files[0]) {
+            showBottomToast("File Required", "Please select a file to encrypt and upload.", "warning", 3000);
+            return;
+        }
         
+        const submitBtn = document.getElementById('file-upload-btn');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<span class="pending-spinner-dot" style="margin-right:6px;"></span> Encrypting...`;
+        }
+
         const formData = new FormData();
         formData.append('file', fileInput.files[0]);
         const hashAlgoSelect = document.getElementById('file-hash-algo');
@@ -1942,12 +2319,28 @@ function setupFileControls() {
         })
         .then(res => res.json())
         .then(data => {
-            if (data.error) alert(data.error);
-            else {
-                alert("File uploaded and encrypted with quantum-proof integrity cleanly!");
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<i data-lucide="upload-cloud" class="btn-icon-animated" style="width:16px;height:16px;margin-right:6px;"></i> <span>Upload & Encrypt File</span>`;
+                if (window.lucide) lucide.createIcons();
+            }
+            if (data.error) {
+                showBottomToast("Upload Error", data.error, "danger", 4000);
+            } else {
+                showBottomToast("File Encrypted", "File uploaded and encrypted with quantum-proof integrity cleanly!", "success", 4000);
                 fileInput.value = '';
+                if (fileNamePreview) fileNamePreview.style.display = 'none';
+                if (customFileLabel) customFileLabel.innerText = "Browse File to Encrypt";
                 loadFilesList();
             }
+        })
+        .catch(err => {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<i data-lucide="upload-cloud" class="btn-icon-animated" style="width:16px;height:16px;margin-right:6px;"></i> <span>Upload & Encrypt File</span>`;
+                if (window.lucide) lucide.createIcons();
+            }
+            showBottomToast("Upload Failed", err.message || "Failed to upload file.", "danger", 4000);
         });
     };
 }
@@ -2921,8 +3314,7 @@ function setupWhatsAppProfileDrawer() {
     if (drawerLogout) {
         drawerLogout.onclick = () => {
             closeWhatsAppProfileDrawer();
-            const mainLogout = document.getElementById('logout-btn');
-            if (mainLogout) mainLogout.click();
+            logoutUser();
         };
     }
 
@@ -3356,6 +3748,395 @@ function runProfessorDemoWizard() {
         navigateTo('dashboard-section');
     }, 3500);
 }
+
+// ══════════════════════════════════════════════════════════════════
+// BOTTOM TOAST NOTIFICATION ENGINE
+// ══════════════════════════════════════════════════════════════════
+function showBottomToast(title, message, type = 'warning', duration = 4000) {
+    const container = document.getElementById('quantum-toast-container');
+    if (!container) return;
+
+    const toast = document.createElement('div');
+    toast.className = `quantum-toast toast-${type}`;
+    
+    let iconName = 'alert-triangle';
+    if (type === 'success') iconName = 'check-circle';
+    else if (type === 'danger' || type === 'warning') iconName = 'shield-alert';
+    else if (type === 'info') iconName = 'info';
+
+    toast.innerHTML = `
+        <div class="toast-icon-wrap">
+            <i data-lucide="${iconName}" style="width:18px;height:18px;"></i>
+        </div>
+        <div class="toast-body">
+            <div class="toast-title">${title}</div>
+            <div class="toast-message">${message}</div>
+        </div>
+    `;
+
+    container.appendChild(toast);
+    if (window.lucide) lucide.createIcons();
+
+    setTimeout(() => {
+        toast.classList.add('toast-hiding');
+        setTimeout(() => toast.remove(), 320);
+    }, duration);
+}
+
+// ══════════════════════════════════════════════════════════════════
+// SCREENSHOT PROTECTION & DETECTION SYSTEM
+// ══════════════════════════════════════════════════════════════════
+function setupScreenshotProtection() {
+    const viewportContainer = document.querySelector('.chat-viewport-container');
+    const shieldOverlay = document.getElementById('screenshot-shield-overlay');
+    let shieldTimeout = null;
+    let lastAlertTime = 0;
+
+    function hideShield() {
+        if (viewportContainer) viewportContainer.classList.remove('screenshot-active');
+        if (shieldOverlay) {
+            shieldOverlay.classList.remove('active');
+            shieldOverlay.style.setProperty('display', 'none', 'important');
+        }
+        if (shieldTimeout) {
+            clearTimeout(shieldTimeout);
+            shieldTimeout = null;
+        }
+    }
+
+    // Force shield hidden on initial startup
+    hideShield();
+    window.hideScreenshotShield = hideShield;
+
+    function triggerScreenshotShield() {
+        // Only trigger if an active peer or group conversation is selected
+        if (!activePeer && !activeGroup) return;
+
+        const now = Date.now();
+        if (now - lastAlertTime < 1500) return; // Debounce
+        lastAlertTime = now;
+
+        if (viewportContainer) viewportContainer.classList.add('screenshot-active');
+        if (shieldOverlay) {
+            shieldOverlay.classList.add('active');
+            shieldOverlay.style.setProperty('display', 'flex', 'important');
+        }
+        if (window.lucide) lucide.createIcons();
+
+        // Obfuscate / clear clipboard
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText("🔒 Protected Quantum Communication — Screen capture prohibited.").catch(() => {});
+        }
+
+        // Show bottom toast notification
+        showBottomToast(
+            "Screenshot Blocked",
+            "Screen capture is disabled in this secure quantum chat.",
+            "warning",
+            3000
+        );
+
+        // Notify server and peer via socket
+        if (socket && activePeer) {
+            socket.emit('screenshot_attempt', { peer_id: activePeer.id });
+        } else if (socket && activeGroup) {
+            socket.emit('screenshot_attempt', { group_id: activeGroup.id });
+        }
+
+        if (shieldTimeout) clearTimeout(shieldTimeout);
+        shieldTimeout = setTimeout(() => {
+            hideShield();
+        }, 1800);
+    }
+
+    // Intercept keyboard events (PrintScreen, Win+Shift+S, Ctrl+P, Mac Cmd+Shift+3/4)
+    window.addEventListener('keyup', (e) => {
+        if (e.key === 'PrintScreen' || e.keyCode === 44) {
+            triggerScreenshotShield();
+        }
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'PrintScreen' || e.keyCode === 44) {
+            triggerScreenshotShield();
+        }
+        // Ctrl+P / Cmd+P (Print page)
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+            e.preventDefault();
+            triggerScreenshotShield();
+        }
+        // Win+Shift+S / Cmd+Shift+3/4 / Ctrl+Shift+S
+        if (e.shiftKey && (e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S' || e.key === '3' || e.key === '4')) {
+            triggerScreenshotShield();
+        }
+        if (e.key === 'Escape') {
+            hideShield();
+        }
+    });
+
+    // Auto-dismiss if user switches tabs and comes back
+    window.addEventListener('focus', () => {
+        hideShield();
+    });
+
+    // Dismiss on click on overlay or close button
+    if (shieldOverlay) {
+        shieldOverlay.addEventListener('click', () => {
+            hideShield();
+        });
+    }
+    const closeBtn = document.getElementById('shield-close-btn');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            hideShield();
+        });
+    }
+
+    // Right-click protection on chat messages area
+    const chatMsgs = document.getElementById('chat-messages');
+    if (chatMsgs) {
+        chatMsgs.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            showBottomToast("Security Policy", "Right-click copy actions are restricted in protected chat.", "info", 2500);
+        });
+    }
+}
+
+// ══════════════════════════════════════════════════════════════════
+// DISAPPEARING / EPHEMERAL MESSAGES CONFIGURATION
+// ══════════════════════════════════════════════════════════════════
+function updateDisappearingBadge(days) {
+    const badge = document.getElementById('chat-disappearing-badge');
+    const label = document.getElementById('chat-disappearing-label');
+    if (!badge || !label) return;
+    
+    if (days > 0) {
+        badge.style.display = 'inline-flex';
+        label.innerText = `${days}d`;
+        badge.title = `Messages set to disappear after ${days} day(s). Click to change.`;
+    } else {
+        badge.style.display = 'none';
+        label.innerText = 'Off';
+        badge.title = 'Disappearing messages: Off. Click to enable.';
+    }
+}
+
+function setupDisappearingModal() {
+    const modal = document.getElementById('disappearing-messages-modal');
+    const closeBtn = document.getElementById('close-disappearing-modal-btn');
+    const cancelBtn = document.getElementById('cancel-disappearing-btn');
+    const saveBtn = document.getElementById('save-disappearing-btn');
+    const customDaysWrap = document.getElementById('custom-days-input-wrap');
+    const customDaysInput = document.getElementById('custom-disappearing-days');
+    const radioChoices = document.querySelectorAll('input[name="disappearing-days-choice"]');
+
+    function closeModal() {
+        if (modal) modal.style.display = 'none';
+    }
+
+    if (closeBtn) closeBtn.onclick = closeModal;
+    if (cancelBtn) cancelBtn.onclick = closeModal;
+
+    radioChoices.forEach(radio => {
+        radio.addEventListener('change', () => {
+            if (radio.value === 'custom') {
+                if (customDaysWrap) customDaysWrap.style.display = 'block';
+                if (customDaysInput) customDaysInput.focus();
+            } else {
+                if (customDaysWrap) customDaysWrap.style.display = 'none';
+            }
+        });
+    });
+
+    if (saveBtn) {
+        saveBtn.onclick = () => {
+            if (!activePeer && !activeGroup) return;
+
+            const selectedValue = document.querySelector('input[name="disappearing-days-choice"]:checked')?.value || '0';
+            let days = 0;
+            if (selectedValue === 'custom') {
+                days = parseInt(customDaysInput?.value, 10);
+                if (isNaN(days) || days < 1) {
+                    showBottomToast("Invalid Days", "Please enter a valid number of days (at least 1).", "warning", 3000);
+                    return;
+                }
+            } else {
+                days = parseInt(selectedValue, 10) || 0;
+            }
+
+            const payload = { days };
+            if (activePeer) payload.peer_id = activePeer.id;
+            else if (activeGroup) payload.group_id = activeGroup.id;
+
+            fetch('/api/chat/preferences/disappearing', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(data => {
+                closeModal();
+                updateDisappearingBadge(days);
+                showBottomToast("Timer Updated", data.message || "Disappearing timer updated.", "success", 4000);
+            })
+            .catch(err => {
+                showBottomToast("Error", "Failed to update disappearing messages.", "danger", 4000);
+            });
+        };
+    }
+}
+
+function openDisappearingModal() {
+    if (!activePeer && !activeGroup) {
+        showBottomToast("Select Chat", "Please open a conversation to configure disappearing messages.", "info", 3000);
+        return;
+    }
+
+    const modal = document.getElementById('disappearing-messages-modal');
+    if (!modal) return;
+
+    const customDaysWrap = document.getElementById('custom-days-input-wrap');
+    const customDaysInput = document.getElementById('custom-disappearing-days');
+    const radioChoices = document.querySelectorAll('input[name="disappearing-days-choice"]');
+
+    const url = activePeer 
+        ? `/api/chat/preferences/disappearing?peer_id=${activePeer.id}`
+        : `/api/chat/preferences/disappearing?group_id=${activeGroup.id}`;
+
+    fetch(url)
+        .then(res => res.json())
+        .then(data => {
+            const currentDays = data.disappearing_days || 0;
+            let matched = false;
+            radioChoices.forEach(radio => {
+                if (radio.value !== 'custom' && parseInt(radio.value, 10) === currentDays) {
+                    radio.checked = true;
+                    matched = true;
+                }
+            });
+
+            if (!matched && currentDays > 0) {
+                const customRadio = document.querySelector('input[name="disappearing-days-choice"][value="custom"]');
+                if (customRadio) customRadio.checked = true;
+                if (customDaysWrap) customDaysWrap.style.display = 'block';
+                if (customDaysInput) customDaysInput.value = currentDays;
+            } else {
+                if (customDaysWrap) customDaysWrap.style.display = 'none';
+            }
+
+            modal.style.display = 'flex';
+            if (window.lucide) lucide.createIcons();
+        })
+        .catch(() => {
+            modal.style.display = 'flex';
+            if (window.lucide) lucide.createIcons();
+        });
+}
+
+// ══════════════════════════════════════════════════════════════════
+// USER MISUSE REPORTING & MITIGATION SYSTEM
+// ══════════════════════════════════════════════════════════════════
+let currentReportingUser = null;
+let currentReportingMessageId = null;
+
+function setupReportModal() {
+    const modal = document.getElementById('report-user-modal');
+    const closeBtn = document.getElementById('close-report-modal-btn');
+    const cancelBtn = document.getElementById('cancel-report-btn');
+    const submitBtn = document.getElementById('submit-report-btn');
+
+    function closeModal() {
+        if (modal) modal.style.display = 'none';
+        currentReportingUser = null;
+        currentReportingMessageId = null;
+    }
+
+    if (closeBtn) closeBtn.onclick = closeModal;
+    if (cancelBtn) cancelBtn.onclick = closeModal;
+
+    if (submitBtn) {
+        submitBtn.onclick = () => {
+            if (!currentReportingUser) return;
+
+            const selectedReason = document.querySelector('input[name="report-reason-choice"]:checked')?.value || 'Misuse / Abuse';
+            const details = document.getElementById('report-details-input')?.value.trim() || '';
+            const alsoBlock = document.getElementById('report-also-block-check')?.checked || false;
+
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = `<span class="pending-spinner-dot" style="margin-right:6px;"></span> Submitting...`;
+
+            fetch('/api/chat/report', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    reported_user_id: currentReportingUser.id,
+                    reason: selectedReason,
+                    details: details,
+                    message_id: currentReportingMessageId,
+                    block_user: alsoBlock
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<i data-lucide="flag" class="report-flag-anim" style="width:15px;height:15px;margin-right:5px;"></i> <span>Submit Report</span>`;
+                closeModal();
+
+                if (data.error) {
+                    showBottomToast("Report Error", data.error, "danger", 4000);
+                } else {
+                    showBottomToast(
+                        "Report Submitted",
+                        data.message || `User '${currentReportingUser.username}' reported. Security protections active.`,
+                        "success",
+                        5000
+                    );
+
+                    if (alsoBlock && activePeer && activePeer.id === currentReportingUser.id) {
+                        activeSession = { secured: false, hash: '', mode: '' };
+                        updateSessionUI();
+                        updateChatHeaderControls();
+                        loadChatPreferences();
+                    }
+                }
+                if (window.lucide) lucide.createIcons();
+            })
+            .catch(err => {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<i data-lucide="flag" class="report-flag-anim" style="width:15px;height:15px;margin-right:5px;"></i> <span>Submit Report</span>`;
+                showBottomToast("Submission Failed", err.message || "Failed to submit report.", "danger", 4000);
+                if (window.lucide) lucide.createIcons();
+            });
+        };
+    }
+}
+
+function openReportModal(targetUserId, targetUsername, messageId = null) {
+    const modal = document.getElementById('report-user-modal');
+    if (!modal) return;
+
+    currentReportingUser = { id: targetUserId, username: targetUsername };
+    currentReportingMessageId = messageId;
+
+    const usernameEl = document.getElementById('report-target-username');
+    const avatarEl = document.getElementById('report-target-avatar');
+    const detailsInput = document.getElementById('report-details-input');
+    const blockCheck = document.getElementById('report-also-block-check');
+
+    if (usernameEl) usernameEl.innerText = targetUsername || 'User';
+    if (avatarEl) avatarEl.innerText = (targetUsername || '?')[0].toUpperCase();
+    if (detailsInput) detailsInput.value = '';
+    if (blockCheck) blockCheck.checked = true;
+
+    // Reset radio selection
+    const defaultRadio = document.querySelector('input[name="report-reason-choice"][value="Harassment / Abusive Behavior"]');
+    if (defaultRadio) defaultRadio.checked = true;
+
+    modal.style.display = 'flex';
+    if (window.lucide) lucide.createIcons();
+}
+
 
 
 

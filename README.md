@@ -4,209 +4,328 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-3.0%2B-000000?style=for-the-badge&logo=flask&logoColor=white)
+![Socket.IO](https://img.shields.io/badge/Socket.IO-Real--Time%20E2EE-010101?style=for-the-badge&logo=socket.io&logoColor=white)
 ![NIST PQC](https://img.shields.io/badge/NIST%20PQC-FIPS%20203%20%2F%20204%20%2F%20205-00C853?style=for-the-badge)
 ![liboqs](https://img.shields.io/badge/liboqs-Bundled%20C%20Binaries%20(x64)-00E5FF?style=for-the-badge)
 ![Security](https://img.shields.io/badge/Security-Quantum--Proof%20End--to--End-FF3D00?style=for-the-badge)
 
 <p align="center">
-  <b>A real-world, future-proof communication system designed to protect chats, emails, and files against both classical hackers and future Quantum Supercomputers.</b>
+  <b>A full-stack, quantum-resistant secure communication suite (Real-Time Chat, Encrypted Mail, File Vault, Live Cyber-Attack Lab & Microsecond Benchmarking Engine) powered by genuine NIST Post-Quantum Cryptography via Open Quantum Safe (<code>liboqs</code>).</b>
 </p>
 
-[Quick Story](#-1-minute-story-what-is-this-project-and-why-do-we-need-it) • [Classical vs Quantum](#-the-problem-why-today's-encryption-will-fail) • [How It Works](#-how-the-encryption-works-step-by-step) • [Why It Cannot Be Hacked](#-why-hackers-cannot-break-this-system) • [How to Run It](#-how-to-run-this-project-in-1-minute)
+[Overview](#-1-minute-overview-why-quant-exists) • [System Architecture](#️-system-architecture) • [Project Structure](#-project-structure) • [Cryptographic Suite](#-cryptographic-suite--standards) • [Features](#-key-platform-features) • [API & WebSockets](#-api--websocket-overview) • [Quick Start](#-how-to-run-this-project) • [Testing & Attack Lab](#-testing--red-team-simulations)
 
 </div>
 
 ---
 
-## 📖 1-Minute Story: What is This Project and Why Do We Need It?
+## 📖 1-Minute Overview: Why QUANT Exists
 
-Imagine you send a private message like *"My Secret Password"* to your friend. 
+Today's internet relies heavily on **RSA** and **ECC (Elliptic Curve Cryptography)** to protect private chats, emails, and financial transfers. While classical supercomputers cannot break these algorithms quickly, large-scale **Quantum Computers** running **Shor's Algorithm** can solve Integer Factorization and Discrete Logarithm problems in polynomial time $\mathcal{O}((\log N)^3)$.
 
-* **Today (Normal Internet):** Websites use **RSA or ECC encryption** (like locking your message inside a metal padlock). Normal computers today cannot pick that lock.
-* **The Looming Danger (Quantum Computers):** Scientists are building **Quantum Computers**. Using a math formula called **Shor's Algorithm**, a Quantum Computer can snap that metal padlock open in just **a few seconds**!
-* **The "Harvest Now, Decrypt Later" Threat:** Hackers and spy agencies are already **recording and storing your encrypted internet traffic today**. They can't read it now, but once they get a Quantum Computer in a few years, they will unlock and read all your saved private messages!
+This creates an immediate threat known as **"Harvest Now, Decrypt Later" (HNDL)**: attackers record encrypted traffic today and store it until quantum hardware matures enough to unlock it retroactively.
 
-> 💡 **What this project does:**  
-> **QUANT** replaces the old, breakable padlocks with **brand-new Post-Quantum Mathematical Locks (NIST Standards)**. Even the most powerful Quantum Computer in the world cannot break these locks!
+**QUANT** replaces vulnerable classical key exchanges and signatures with **NIST-standardized Post-Quantum Cryptography (PQC)** backed by native C binaries (`liboqs`) and hybrid dual-layer key establishment (`X25519 + ML-KEM-768`), protecting data against both classical hackers and future quantum computers.
 
----
-
-## ⚔️ The Problem: Why Today's Encryption Will Fail
-
-| Encryption Type | 🔴 Today's Standard (RSA / ECC) | 🟢 Our System: Post-Quantum (QUANT) |
+| Security Dimension | 🔴 Classical Standard (RSA / ECC) | 🟢 QUANT Platform (Post-Quantum / Hybrid) |
 | :--- | :--- | :--- |
-| **How It Locks Data** | Simple prime numbers & math curves | **768-Dimensional Lattice Math (LWE)** *(A multi-dimensional maze with intentional random noise)* |
-| **Can Quantum PCs Break It?** | ❌ **YES!** (Easily cracked by Shor's Algorithm) | ✅ **NO!** (Mathematically impossible for quantum PCs) |
-| **Protected Against Future Theft?** | ❌ **NO** (Hackers can decrypt it in the future) | ✅ **YES** (Safe forever — even 50 years from now) |
-| **Official Government Standard** | Becoming Obsolete by 2030 | **Official NIST Standards (FIPS 203, 204, 205)** |
-| **Security Layer** | Single classic lock | **Hybrid Dual-Lock (X25519 + ML-KEM-768)** |
+| **Mathematical Hardness** | Prime factoring & elliptic curves | **Module-LWE Lattice Math (FIPS 203/204)** & **Stateless Hash Trees (FIPS 205)** |
+| **Resistant to Shor's Algorithm?** | ❌ **No** — Broken in polynomial time | ✅ **Yes** — Quantum-resistant lattice & hash-based constructions |
+| **Symmetric Defense vs Grover's** | AES-128 drops to $2^{64}$ quantum ops | ✅ **AES-256-GCM / ChaCha20-Poly1305** ($2^{128}$ quantum ops) |
+| **Key Exchange Protection** | Single classical layer | ✅ **Hybrid Dual-Lock (`X25519 + ML-KEM` via `HKDF-SHA-384`)** |
+| **Forward Secrecy & Replay** | Session-dependent | ✅ **Ephemeral session keys + Monotonic sequence replay filter** |
 
 ---
 
-## 🧮 What Quantum Algorithms Are We Using?
+## 🏗️ System Architecture
 
-We don't use fake simulations; our project runs **100% genuine Post-Quantum Algorithms** via the official **Open Quantum Safe (`liboqs`)** C-engine:
+QUANT uses a modular Flask + Flask-SocketIO + SQLAlchemy architecture paired with a C-native `liboqs` cryptographic engine and a real-time cyber-telemetry frontend:
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                                   QUANT ENCRYPTION SUITE                               │
-├───────────────────────────────┬───────────────────────────────┬────────────────────────┤
-│ 1. Key Exchange (Lock Maker)  │ 2. Digital Signature (Seal)   │ 3. Data Protection     │
-├───────────────────────────────┼───────────────────────────────┼────────────────────────┤
-│ • ML-KEM-768 (Kyber)          │ • ML-DSA-65 (Dilithium)       │ • AES-256-GCM          │
-│   Creates the shared secret   │   Proves sender identity;     │   Encrypts message     │
-│   between 2 users safely      │   prevents fake impersonation │   with 16-byte Auth Tag│
-│ • Hybrid (X25519 + ML-KEM)    │ • SLH-DSA (SPHINCS+)          │ • ChaCha20-Poly1305    │
-│   Double-layer protection     │   Stateless hash backup       │ • HKDF-SHA-384         │
-└───────────────────────────────┴───────────────────────────────┴────────────────────────┘
-```
-
----
-
-## 🔄 How the Encryption Works: Step-by-Step
-
-Here is the exact journey of a message sent from **Alice** to **Bob**:
-
-```
-[ Alice: "Hello Bob" ]
-        │
-        ▼ 1. HANDSHAKE (Creating the Secret Key)
-  Alice & Bob exchange public keys using ML-KEM-768 + X25519.
-  Both compute the EXACT SAME 256-bit Secret Key without sending the key over the internet!
-        │
-        ▼ 2. ENCRYPTION (Locking the Message)
-  The message is encrypted using AES-256-GCM.
-  Result: A scrambled ciphertext + a unique 16-byte Authentication Tag.
-        │
-        ▼ 3. QUANTUM SIGNATURE (Sealing the Package)
-  Alice stamps the encrypted package with her ML-DSA-65 Private Key.
-  This is Alice's unforgeable digital signature.
-        │
-        ▼ 4. NETWORK TRANSMISSION (Through the Internet / Server)
-  The packet travels across the network.
-  If a Hacker intercepts it, all they see is random garbage: [ "7xK9...a8f", Tag: "...", Sig: "..." ]
-        │
-        ▼ 5. VERIFICATION & DECRYPTION (Bob reads the message)
-  1. Bob checks Alice's Quantum Signature ──► ✅ Confirmed: It is really from Alice!
-  2. Bob checks the 16-byte Auth Tag ───────► ✅ Confirmed: Nobody changed any data!
-  3. Bob decrypts with the Secret Key ─────► 💬 "Hello Bob"
-```
-
----
-
-## 🛡️ Why Hackers CANNOT Break This System
-
-```
-                      ┌─────────────────────────────────────────┐
-                      │          🚨 HACKER ATTACK TESTS         │
-                      └────────────────────┬────────────────────┘
+│                                CLIENT / FRONTEND LAYER                                 │
+│  • Glassmorphic Cyber UI (templates/index.html, static/css/style.css, static/js/app.js)│
+│  • Three.js 3D Quantum Flow Portal (static/js/quantum_flow.js & quantum_flow.css)      │
+│  • Real-Time Socket.IO Client (Encrypted Chat, Handshake State Machine, Telemetry)     │
+│  • Live Attack Lab Console & Microsecond Benchmark Visualizer                          │
+└──────────────────────────────────────────┬─────────────────────────────────────────────┘
+                                           │ HTTP/REST & WebSockets
+                                           ▼
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                              FLASK 3.x APPLICATION SERVER                              │
+│                                                                                        │
+│  ┌─────────────────┬─────────────────┬──────────────────┬───────────────────────────┐  │
+│  │ Auth Blueprint  │  API Blueprint  │  Mail & Files    │  Keys & Audit Blueprints  │  │
+│  │ /auth/*         │  /api/*         │  /api/mail/*     │  /api/keys/*              │  │
+│  │ Bcrypt + Keygen │  Bench, Attacks │  /api/files/*    │  /api/audit/*             │  │
+│  └─────────────────┴─────────────────┴──────────────────┴───────────────────────────┘  │
+│  ┌──────────────────────────────────────────────────────────────────────────────────┐  │
+│  │                    Flask-SocketIO Engine (app/chat/events.py)                    │  │
+│  │  • Interactive Handshake (Classical / Modern Classical / PQC / Hybrid)           │  │
+│  │  • Ephemeral X25519 + ML-KEM Exchange signed with ML-DSA-65                      │  │
+│  │  • Monotonic Sequence Replay Defense & AEAD Tag Tamper Verification              │  │
+│  │  • Group Chats, Disappearing Messages & Security Event Telemetry                 │  │
+│  └──────────────────────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────┬─────────────────────────────────────────────┘
                                            │
-         ┌─────────────────────────────────┼─────────────────────────────────┐
-         ▼                                 ▼                                 ▼
-┌──────────────────┐             ┌──────────────────┐              ┌──────────────────┐
-│ 1. Quantum PC    │             │ 2. Data Tamper   │              │ 3. Replay Attack │
-│    Brute Force   │             │    Bit-Flip      │              │    Old Message   │
-├──────────────────┤             ├──────────────────┤              ├──────────────────┤
-│ ❌ BLOCKED!      │             │ ❌ BLOCKED!      │              │ ❌ BLOCKED!      │
-│ Lattice math     │             │ AES-GCM Tag      │              │ Monotonic        │
-│ requires 2^190   │             │ mismatch throws  │              │ Sequence check   │
-│ quantum steps    │             │ instant Alert    │              │ rejects packet   │
-└──────────────────┘             └──────────────────┘              └──────────────────┘
+         ┌─────────────────────────────────┴─────────────────────────────────┐
+         ▼                                                                   ▼
+┌─────────────────────────────────────────┐         ┌────────────────────────────────────┐
+│      CORE CRYPTOGRAPHY ENGINE           │         │     PERSISTENCE & AUDIT LAYER      │
+│      (app/crypto/)                      │         │     (app/models.py + SQLite)       │
+│                                         │         │                                    │
+│ • liboqs C Engine (app/crypto/bin/)     │         │ • Ciphertext-Only Message Storage  │
+│   - ML-KEM-512 / 768 / 1024 (FIPS 203)  │         │ • Encrypted Email & .enc File Vault│
+│   - ML-DSA-44 / 65 / 87 (FIPS 204)      │         │ • GroupChat, Preferences & Reports │
+│   - SLH-DSA-PURE-SHA2-128S (FIPS 205)   │         │ • AuditLog & BenchmarkResult       │
+│ • OpenSSL hazmat + Ascon                │         │ • UserSessionKey (ACTIVE/REVOKED)  │
+│   - AES-256-GCM, ChaCha20-Poly1305      │         └────────────────────────────────────┘
+│   - Ascon-128a (NIST SP 800-232)        │
+│   - X25519, RSA-2048, HKDF-SHA-384      │
+│   - SHA3-256 / 384 / 512 & SHAKE-256    │
+└─────────────────────────────────────────┘
 ```
 
-### 1. Quantum Computers Cannot Solve Lattice Math
-Traditional RSA is based on factoring large numbers (which Quantum computers do easily). Our project uses **Lattice-Based Math (Module Learning with Errors)**. It is like finding a specific point in an invisible 768-dimensional grid filled with random mathematical fog — even a Quantum Computer would take billions of years to guess it.
+### 🔐 Handshake & Encrypted Messaging Flow
 
-### 2. Zero-Tolerance for Tampering (AEAD Auth Tag)
-If a hacker intercepts the packet and changes even **one single letter or digit**, the 16-byte Authentication Tag will fail, and Bob's computer will **instantly drop the message and trigger a Tamper Alert**.
-
-### 3. Replay Protection (Sequence Numbers)
-If a hacker records a valid message like *"Send $100"* and tries to send it again later, the system detects that **Sequence Number #1 was already used** and blocks the duplicate immediately.
-
-### 4. Man-in-the-Middle (MITM) Immunity
-Every message has a Quantum Signature (**ML-DSA-65**). A hacker cannot pose as your friend because they don't have your friend's private key to sign the message.
-
-### 5. Perfect Forward Secrecy (PFS)
-A new secret key is created for every single chat session. Even if someone steals a device 5 years from now, **they still cannot decrypt past conversations**.
-
----
-
-## 🚀 Key Features in This Platform
-
-* 💬 **Real-Time Quantum Chat:** Live end-to-end encrypted messaging with online/offline user status.
-* 📬 **Quantum Encrypted Email:** Asymmetric quantum-encrypted email with secure attachments.
-* 📁 **Secure File Vault:** Client-side file encryption with SHA3-384 integrity checks.
-* 🔬 **Live Cyber Attack Simulator:** Test live Payload Tampering, Replay Attacks, and MITM attacks on screen to see how the system blocks them in real-time.
-* 📊 **Live Performance Benchmarks:** Real microsecond speed tests for KeyGen, Encrypt, Decrypt, and Sign across Classical vs Quantum algorithms.
-
----
-
-## 💻 How to Run This Project in 1 Minute
-
-### 📋 What you need:
-* Windows 10/11 (or Linux/macOS)
-* **Python** (version 3.10 to 3.13) installed with **"Add Python to PATH"** checked.
+```
+Alice (Initiator)                                               Bob (Responder)
+      │                                                               │
+      ├─────────── 1. initiate_handshake(peer_id, mode) ─────────────►│
+      │            [Generates ephemeral X25519 & ML-KEM keypairs]     │
+      │                                                               │
+      │◄────────── 2. respond_handshake(...) ─────────────────────────┤
+      │            [ML-KEM Encapsulation + X25519 DH]                 │
+      │            [Signed with Bob's ML-DSA-65 private key]          │
+      │                                                               │
+      ├─────────── 3. complete_handshake(...) ───────────────────────►│
+      │            [Verifies ML-DSA-65 signature]                     │
+      │            [Decapsulates KEM + HKDF-SHA-384 key derivation]   │
+      │                                                               │
+      ▼                                                               ▼
+   [ 🔑 SHARED 256-BIT SESSION KEY ACTIVATED ON BOTH ENDS ]
+      │                                                               │
+      ├─────────── 4. send_message(Ciphertext, IV, Tag, Sig) ────────►│
+      │            [AES-256-GCM + AAD + ML-DSA Signature]             │
+      │            [Checked against Monotonic Sequence Table]         │
+```
 
 ---
 
-### ⚡ Step 1: Download the Project
+## 📁 Project Structure
+
+```text
+POST-QUANT-COMMUNICATION/
+│
+├── run.py                                  # Server entry point (auto-frees port 5000, detects LAN IP, runs SocketIO)
+├── requirements.txt                        # Python dependencies (Flask, SocketIO, cryptography, liboqs-python, bcrypt, etc.)
+├── .env.example                            # Sample environment config (SECRET_KEY, DATABASE_URL, PORT)
+├── .gitignore                              # Excludes .env, __pycache__, .pytest_cache, SQLite DBs, and vault uploads
+├── INSTALL_DEPENDENCIES.bat                # Windows 1-click dependency installer
+├── START_SERVER.bat                        # Windows 1-click server launcher
+├── README.md                               # Project guide, architecture overview, and repository structure
+├── DEEP_ARCHITECTURE_ANALYSIS.md           # In-depth cryptographic, threat-model, and module technical analysis
+│
+├── app/                                    # Core Flask + Socket.IO Application Package
+│   ├── __init__.py                         # Application factory (init OQS DLL paths, SQLite auto-migration, Blueprints)
+│   ├── config.py                           # Configuration & OQS_INSTALL_PATH / PATH setup for bundled liboqs DLLs
+│   ├── models.py                           # SQLAlchemy ORM models (User, Message, Email, Attachment, GroupChat, AuditLog, etc.)
+│   │
+│   ├── auth/                               # Identity & Authentication Blueprint (/auth/*)
+│   │   └── routes.py                       # Register (generates RSA, ML-DSA, SLH-DSA, X25519 keys), Login, Logout, Profile
+│   │
+│   ├── api/                                # Core REST API, Benchmarks & Cyber Attack Lab (/api/*)
+│   │   └── routes.py                       # Primitives matrix, microsecond benchmarks, quantum effort estimator,
+│   │                                       # 6 live attack simulators, chat history, groups, pin/archive/block/lock/report
+│   │
+│   ├── chat/                               # Real-Time Encrypted Messaging Engine (Socket.IO)
+│   │   └── events.py                       # Handshake state machine, 1-to-1 & group encrypted messaging,
+│   │                                       # replay sequence tracking, tamper verification, disappearing messages
+│   │
+│   ├── crypto/                             # Cryptographic Engine & Native Binaries
+│   │   ├── pqc.py                          # NIST PQC via liboqs: ML-KEM (512/768/1024), ML-DSA (44/65/87), SLH-DSA
+│   │   ├── hybrid.py                       # Hybrid X25519 + ML-KEM and legacy RSA + ML-KEM via HKDF-SHA-384
+│   │   ├── symmetric.py                    # AES-256-GCM, ChaCha20-Poly1305, Ascon-128a, SHA3-256/384/512, SHAKE-256
+│   │   ├── classical.py                    # RSA-2048 OAEP encryption & PSS signing (classical baseline)
+│   │   ├── x25519_curve.py                 # Curve25519 Elliptic Curve Diffie-Hellman (X25519)
+│   │   ├── key_derivation.py               # RFC 5869 HKDF-SHA-384 key derivation helper
+│   │   └── bin/                            # Bundled Windows x64 Open Quantum Safe C binaries (liboqs.dll, oqs.dll)
+│   │
+│   ├── mail/                               # Quantum-Resistant Mail Blueprint (/api/mail/*)
+│   │   └── mail_routes.py                  # Context-bound HKDF + AES-256-GCM encrypted emails & ML-DSA signatures
+│   │
+│   ├── files/                              # Secure Encrypted File Vault Blueprint (/api/files/*)
+│   │   └── file_routes.py                  # Per-file AES-256-GCM encryption, master key wrapping, SHA3/SHAKE digests
+│   │
+│   ├── keys/                               # Key Management & Lifecycle Blueprint (/api/keys/*)
+│   │   └── key_routes.py                   # Public key directory, identity key suite rotation, session key revocation
+│   │
+│   ├── audit/                              # Security Audit Blueprint (/api/audit/*)
+│   │   └── audit_routes.py                 # Retrieves recent tamper-evident security and attack audit logs
+│   │
+│   ├── templates/
+│   │   └── index.html                      # Single-page Cyber UI (Chat, Mail, Vault, Attack Lab, Benchmarks, Telemetry)
+│   │
+│   └── static/                             # Frontend Assets
+│       ├── css/
+│       │   ├── style.css                   # Glassmorphic Cyber Night/Day theme & responsive layout
+│       │   └── quantum_flow.css            # Styling for the 3D Quantum Flow entry portal
+│       ├── js/
+│       │   ├── app.js                      # Frontend controller (Socket.IO, encryption modes, attack lab, UI state)
+│       │   ├── quantum_flow.js             # Three.js WebGL 3D Quantum Portal & Web Audio synthesizer
+│       │   └── lucide.min.js               # Local Lucide icon bundle
+│       └── img/
+│           └── pqc_logo.jpg                # Platform branding asset
+│
+├── tests/                                  # Automated Pytest & Unittest Verification Suite (26 tests)
+│   ├── test_crypto.py                      # Unit tests for ML-KEM, ML-DSA, SLH-DSA, X25519, RSA, AES-GCM, ChaCha20, Ascon, SHA3
+│   ├── test_real_crypto_attacks.py         # Tests wrong-key InvalidTag, bit-flip tampering, ML-DSA forgery & replay filter
+│   ├── test_integration.py                 # End-to-end flow: Register → Login → Mail → File Vault → Benchmarks
+│   ├── test_interactive_handshake.py       # Interactive Socket.IO handshake & session key derivation tests
+│   ├── test_group_and_delete.py            # Group creation, membership, message deletion, and history clearing
+│   └── test_chat_advanced_features.py      # Pin, archive, block, chat PIN lock/unlock, and chat info endpoints
+│
+├── Red-Team & Verification Scripts/        # Standalone CLI Security Demonstrations (Root Directory)
+│   ├── hacker_terminal_exploit.py          # Interactive Red-Team exploit lab demonstrating real cryptographic defenses
+│   ├── simulate_real_hacker_attacks.py     # 6-vector automated penetration simulation (Sniffing, Tamper, Replay, MITM, DB, Shor)
+│   └── test_bruteforce_and_entropy.py      # Shannon entropy validation, zero-plaintext check & AES-256 brute-force test
+│
+├── Documentation, Reports & Explainer Media/
+│   ├── Post_Quantum_Cryptography_Platform_Complete_Architecture_Report.pdf
+│   ├── TECHFINIX26_PQC_PROJECT_EXPO.pdf
+│   ├── QUANT_1Min_Explainer_Video.html     # Interactive HTML5 1-minute explainer presentation
+│   ├── QUANT_60s_Explainer_Video.mp4       # Rendered 60-second MP4 explainer video
+│   ├── QUANT_Animated_Workflow_Bits.html   # Animated bit-level workflow visualization
+│   ├── video_assets/                       # Scene frames for explainer video generation
+│   ├── generate_pdf_report.py              # ReportLab generator for architecture PDF report
+│   ├── generate_techfinix_pqc_pdf.py       # Expo poster PDF generator
+│   ├── generate_techfinix_pqc_word_document.py # Word (.docx) full technical report generator
+│   ├── build_video_player.py               # HTML5 explainer player builder
+│   └── generate_mp4_video.py               # H.264 MP4 video + TTS voiceover generator
+│
+└── liboqs_extracted/                       # Extracted MinGW64 Open Quantum Safe runtime libraries
+```
+
+---
+
+## 🧮 Cryptographic Suite & Standards
+
+QUANT executes genuine cryptographic operations (no mocked math) via `liboqs` (`0.16+`) and Python `cryptography`:
+
+| Category | Algorithm / Primitive | Standard | Security Role in QUANT |
+| :--- | :--- | :--- | :--- |
+| **Post-Quantum KEM** | `ML-KEM-512` / `768` / `1024` (Kyber) | **NIST FIPS 203** | Quantum-resistant key encapsulation (Levels 1, 3, 5) |
+| **Post-Quantum Sig** | `ML-DSA-44` / `65` / `87` (Dilithium) | **NIST FIPS 204** | Quantum-resistant identity & message authentication |
+| **Hash-Based Sig** | `SLH-DSA-PURE-SHA2-128S` (SPHINCS+) | **NIST FIPS 205** | Stateless hash-based signature backup |
+| **Hybrid Exchange** | `X25519 + ML-KEM` + `HKDF-SHA-384` | **RFC 5869 / Hybrid** | Dual-lock protection (classical + post-quantum) |
+| **Symmetric AEAD** | `AES-256-GCM`, `ChaCha20-Poly1305` | **NIST SP 800-38D / RFC 8439** | Authenticated payload encryption with 16-byte tag & AAD |
+| **Lightweight AEAD** | `Ascon-128a` | **NIST SP 800-232** | Lightweight authenticated encryption benchmark/cipher |
+| **Hashing & KDF** | `SHA3-256/384/512`, `SHAKE-256`, `HKDF` | **NIST FIPS 202 / RFC 5869** | File integrity verification & session key expansion |
+| **Classical Baseline** | `RSA-2048` (OAEP / PSS), `X25519` | **PKCS#1 v2.2 / RFC 7748** | Side-by-side comparison against PQC |
+
+---
+
+## 🚀 Key Platform Features
+
+* 💬 **Real-Time Quantum Chat & Group Channels:** End-to-end encrypted 1-to-1 and group messaging over Socket.IO with selectable security modes (`Classical`, `Modern Classical`, `PQC`, `Hybrid`) and NIST Levels (1, 3, 5).
+* 🔒 **Advanced Chat Privacy Controls:** Pin chats, archive conversations, block/report users, set disappearing message timers (`disappearing_days`), lock individual chats with a 4-digit PIN, and trigger screenshot attempt alerts.
+* 📬 **Quantum-Resistant Mail:** Encrypted `@pqc.local` messaging with context-bound HKDF session keys, AES-256-GCM body encryption, and ML-DSA-65 / RSA-PSS signatures.
+* 📁 **Zero-Knowledge Encrypted File Vault:** Every uploaded file (`pdf`, `docx`, `xlsx`, `pptx`, `txt`, `png`, `jpg`, `gif`, `zip` up to 25 MB) gets a fresh 256-bit random key wrapped by the vault master key, stored strictly as ciphertext `.enc` files on disk with `SHA3-256`, `SHA3-512`, or `SHAKE-256` integrity digests.
+* 🔬 **Live 6-Vector Cyber Attack Simulator:** Demonstrates real mathematical defenses against:
+  1. Unencrypted Baseline Sniffing
+  2. Wrong-Key Decryption (`InvalidTag`)
+  3. Ciphertext Bit-Flip Tampering
+  4. ML-DSA Signature Forgery
+  5. Monotonic Sequence Replay Injection
+  6. Man-in-the-Middle (MITM) Handshake Substitution
+* 📊 **Microsecond Benchmarking & Quantum Effort Estimator:** Benchmarks KeyGen, Encap/Encrypt, Decap/Decrypt, and Sign/Verify across classical and quantum primitives and estimates logical/physical qubits required for Shor/Grover attacks.
+* 🔑 **Key Directory, Rotation & Audit Trail:** Browse user public keys, rotate your entire cryptographic identity suite (automatically revoking old `UserSessionKey` records), and inspect `AuditLog` entries.
+
+---
+
+## 🔌 API & WebSocket Overview
+
+### REST Blueprints
+* **`/auth/*`** — `/register`, `/login`, `/logout`, `/me`, `/profile`
+* **`/api/*`** — `/users`, `/crypto/primitives`, `/crypto/test_primitive`, `/crypto/encrypt_message`, `/crypto/quantum-effort`, `/benchmarks`, `/benchmarks/run`, `/network/status`, `/network/packets`, `/attack/*`, `/groups`, `/chat/history`, `/chat/message/<id>`, `/chat/preferences/*`, `/chat/report`, `/chat/info`
+* **`/api/mail/*`** — `/send`, `/inbox`, `/sent`, `/read/<mail_id>`
+* **`/api/files/*`** — `/upload`, `/list`, `/download/<file_id>`
+* **`/api/keys/*`** — `/directory`, `/rotate`, `/sessions`
+* **`/api/audit/*`** — `/logs`
+
+### Socket.IO Real-Time Events (`app/chat/events.py`)
+* **Presence & Rooms:** `connect`, `register_session`, `disconnect`, `heartbeat`, `get_online_users`, `join_chat`, `create_group`, `join_group`
+* **Interactive PQC Handshake:** `initiate_handshake`, `accept_handshake`, `decline_handshake`, `respond_handshake`, `complete_handshake`, `check_session_status`
+* **Messaging & Security:** `send_message`, `send_unencrypted_message`, `send_group_message`, `delete_message`, `screenshot_attempt`
+
+### Database Models (`app/models.py`)
+`User` • `Message` • `Email` • `Attachment` • `GroupChat` • `GroupMember` • `AuditLog` • `BenchmarkResult` • `UserSessionKey` • `UserChatPreference` • `UserReport`
+
+---
+
+## 💻 How to Run This Project
+
+### 📋 Prerequisites
+* **Windows 10/11** (bundled `liboqs` x64 DLLs included in `app/crypto/bin/`) or Linux/macOS with `liboqs` installed
+* **Python 3.10 – 3.13** (with **"Add Python to PATH"** enabled on Windows)
+
+### ⚡ Step 1: Clone the Repository
 ```bash
-git clone https://github.com/mxcro-exe/quant.git
-cd quant
+git clone https://github.com/callerboom/POST-QUANT-COMMUNICATION.git
+cd POST-QUANT-COMMUNICATION
 ```
-*(Or click the green **Code ➔ Download ZIP** button and extract it).*
 
-### ⚡ Step 2: Install Requirements (1-Click)
-Double-click:
+### ⚡ Step 2: Install Dependencies
+On Windows, double-click **`INSTALL_DEPENDENCIES.bat`**, or run via terminal:
+```bash
+pip install -r requirements.txt
 ```
-INSTALL_DEPENDENCIES.bat
-```
-*(This automatically checks Python and installs all required libraries).*
+*(Optional: copy `.env.example` to `.env` to customize `SECRET_KEY`, `DATABASE_URL`, or `PORT`.)*
 
-### ⚡ Step 3: Start the Server (1-Click)
-Double-click:
+### ⚡ Step 3: Start the Server
+On Windows, double-click **`START_SERVER.bat`**, or run:
+```bash
+python run.py
 ```
-START_SERVER.bat
-```
-Now open your browser and go to:
-👉 **`http://localhost:5000`**
-
----
-
-### 📱 Connect from your Mobile Phone / Other Laptop
-When you start the server, it shows your local Wi-Fi IP address:
-```
-[+] Local Access:  http://localhost:5000
-[+] LAN/Wi-Fi IP:  http://192.168.1.15:5000 (Connect Phones & Other Laptops)
-```
-Open that IP address in your mobile browser to chat between two different devices securely!
+Open your browser and visit:
+* **Local Access:** `http://localhost:5000`
+* **LAN / Mobile Access:** Use the local Wi-Fi IP printed in the startup banner (e.g., `http://192.168.x.x:5000`) to test live encrypted chat across multiple devices on the same network.
 
 ---
 
-## 🧪 Testing the Security Attacks Yourself
+## 🧪 Testing & Red-Team Simulations
 
-1. Open 2 browser windows (one as **Alice**, one as **Bob**).
-2. Start a chat and click **Execute Handshake** to establish a quantum-safe channel.
-3. **Test Tamper Defense:** Check the **"Simulate Payload Tampering"** box and click Send ➔ The system catches the flipped bits and shows an **Authentication Alert**!
-4. **Test Replay Defense:** Check the **"Simulate Replay Attack"** box and click Send ➔ The system detects the duplicate sequence number and **drops the packet**!
+### Run the Automated Test Suite
+Run all 26 unit, integration, handshake, and attack-defense tests:
+```bash
+python -m pytest tests -v
+```
+
+### Run Standalone Red-Team Security Scripts
+```bash
+# Interactive Red-Team exploit console
+python hacker_terminal_exploit.py
+
+# Automated 6-vector cyber attack & defense audit
+python simulate_real_hacker_attacks.py
+
+# Shannon entropy, zero-plaintext leak & AES-256 brute-force feasibility test
+python test_bruteforce_and_entropy.py
+```
 
 ---
 
 ## 📜 Standards & Compliance
 
-This project strictly adheres to the official standards published by the **National Institute of Standards and Technology (NIST)**:
-* **FIPS 203:** ML-KEM (Module-Lattice Key Encapsulation)
-* **FIPS 204:** ML-DSA (Module-Lattice Digital Signatures)
-* **FIPS 205:** SLH-DSA (Stateless Hash-Based Signatures)
-* **RFC 5869:** HKDF Key Derivation Standard
+* **NIST FIPS 203:** ML-KEM (Module-Lattice-Based Key-Encapsulation Mechanism)
+* **NIST FIPS 204:** ML-DSA (Module-Lattice-Based Digital Signature Standard)
+* **NIST FIPS 205:** SLH-DSA (Stateless Hash-Based Digital Signature Standard)
+* **NIST FIPS 202:** SHA-3 & SHAKE Extendable-Output Functions
+* **NIST SP 800-232:** Ascon-128a Lightweight Authenticated Encryption
+* **RFC 5869:** HKDF (HMAC-based Extract-and-Expand Key Derivation Function)
 
 ---
 
 <div align="center">
-  <b>Built for Next-Generation Cybersecurity & Quantum-Resistant Defense.</b>
-</div>#   y o g a y s h h h  
- #   q u a n t  
- #   q u a n t - f i n a l -  
- #   q u a n t - f i n a l -  
- #   q u a n t - f i n a l -  
- 
+  <b>Built for Next-Generation Cybersecurity &amp; Quantum-Resistant Communication.</b>
+</div>
